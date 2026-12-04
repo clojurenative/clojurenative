@@ -350,7 +350,6 @@ int main(int argc, const char** argv)
 
 #if defined(__MINGW64__)
     linker_args.push_back(strdup("-lpthread"));
-    linker_args.push_back(strdup("-lzstd"));
 #endif
 
     for(auto const &library_dir : util::cli::opts.library_dirs)

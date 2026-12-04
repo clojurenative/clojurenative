@@ -677,9 +677,7 @@ target_link_libraries(
   bdwgc::gc bdwgc::gctba
 )
 
-if(NOT WIN32)
-  target_link_libraries(jank_common_lib PUBLIC libzstd_static)
-endif()
+target_link_libraries(jank_common_lib PUBLIC libzstd_static)
 
 # Build a string of all include flags for jank. This will be used for building the PCH at build
 # time as well as building the PCH on first run, after installation.
@@ -922,7 +920,6 @@ if(WIN32)
     ${jank_link_whole_start} libmingwex.a ${jank_link_whole_end}
 
     pthread
-    zstd
   )
 endif()
 # ---- jank phase 1 executable ----
@@ -1043,7 +1040,6 @@ if(jank_test)
       ${jank_link_whole_start} libmingwex.a ${jank_link_whole_end}
 
       pthread
-      zstd
     )
   endif()
 
