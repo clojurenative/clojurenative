@@ -23,6 +23,7 @@
 #include <jank/profile/time.hpp>
 #include <jank/error/runtime.hpp>
 #include <jank/error/report.hpp>
+#include <jank/aot/resource.hpp>
 #include <jank/util/path.hpp>
 #include <jank/util/environment.hpp>
 #include <jank/util/fmt/print.hpp>
@@ -406,6 +407,10 @@ namespace jank::runtime::module
     paths += util::format("{}{}", module_separator, (jank_path / "core-libs/_cache/0").string());
     paths += util::format("{}{}", module_separator, (jank_path / target_dir.c_str()).string());
     paths += util::format("{}{}", module_separator, (jank_path / "../src/jank").string());
+
+    /* The module path doubles as the resource path: resources are searched
+     * along it (in order) before falling back to bundled resources. */
+    aot::set_resource_paths_from_string(paths, module_separator);
 
     auto const locked_state{ state.lock() };
     locked_state->paths = paths;
@@ -853,6 +858,10 @@ namespace jank::runtime::module
 
   void loader::add_path(jtl::immutable_string const &path)
   {
+    auto resource_paths{ aot::resource_paths() };
+    resource_paths.emplace_back(path);
+    aot::set_resource_paths(resource_paths);
+
     auto const locked_state{ state.lock() };
     jtl::string_builder sb;
     sb(locked_state->paths);

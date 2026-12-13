@@ -1,0 +1,22 @@
+(ns clojure.java.io
+  "Resource loading for jank, modeled on `clojure.java.io/resource`.
+
+  A resource is a named byte sequence on a resource path (the module path:
+  the directories and JARs given with `--module-path`). Resources are
+  searched in order on the filesystem first, then among the resources
+  bundled into the executable during AOT compilation, so a shipped
+  executable can read its resources without them sitting next to it.")
+
+(defn resource
+  "Returns the contents of the resource at `path` as a string, or nil if no
+  such resource exists. `path` is a relative name such as `hello.txt` or
+  `config/app.edn`; leading slashes are stripped and names which would
+  escape the resource paths are rejected."
+  [path]
+  (cpp/jank.runtime.io_resource path))
+
+(defn resource-exists?
+  "Returns true if the resource at `path` can be found on the resource
+  paths or among the resources bundled into the executable."
+  [path]
+  (cpp/jank.runtime.io_resource_exists path))

@@ -7,6 +7,7 @@
 
 #include <cpptrace/basic.hpp>
 
+#include <jank/aot/resource.hpp>
 #include <jank/gc.hpp>
 #include <jank/runtime/core.hpp>
 #include <jank/runtime/visit.hpp>
@@ -419,6 +420,37 @@ namespace jank::runtime
     }
 
     return str->substring(to_int(start), to_int(end)).expect_ok();
+  }
+
+  object_ref io_resource(object_ref const name)
+  {
+    auto const str{ dyn_cast<obj::persistent_string>(name) };
+    if(str.is_nil())
+    {
+      throw std::runtime_error{ util::format(
+        "The first argument to `io/resource` must be a `persistent_string`, not `{}`.",
+        object_type_str(name.get_type())) };
+    }
+
+    auto const contents{ aot::read_resource(str->data) };
+    if(contents.is_none())
+    {
+      return make_box(nullptr);
+    }
+    return make_box<obj::persistent_string>(contents.unwrap());
+  }
+
+  bool io_resource_exists(object_ref const name)
+  {
+    auto const str{ dyn_cast<obj::persistent_string>(name) };
+    if(str.is_nil())
+    {
+      throw std::runtime_error{ util::format(
+        "The first argument to `io/resource` must be a `persistent_string`, not `{}`.",
+        object_type_str(name.get_type())) };
+    }
+
+    return aot::resource_exists(str->data);
   }
 
   i64 first_index_of(object_ref const s, object_ref const m)

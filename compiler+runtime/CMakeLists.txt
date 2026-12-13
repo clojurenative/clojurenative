@@ -1005,6 +1005,7 @@ if(jank_test)
     test/cpp/jank/jit/processor.cpp
     test/cpp/jank/jit/parse_ld_script.cpp
     test/cpp/jank/analyze/cpp_util.cpp
+    test/cpp/jank/aot/resource.cpp
   )
   add_executable(jank::test_exe ALIAS jank_test_exe)
   add_dependencies(jank_test_exe jank_core_libraries)

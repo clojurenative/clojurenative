@@ -56,6 +56,12 @@ namespace jank::runtime
   i64 first_index_of(object_ref const s, object_ref const m);
   i64 last_index_of(object_ref const s, object_ref const m);
 
+  /* Resource loading, as in `clojure.java.io/resource`: searches the resource
+   * paths on the filesystem first, then resources bundled into the executable.
+   * `io_resource` returns the resource contents as a string, or nil. */
+  object_ref io_resource(object_ref const name);
+  bool io_resource_exists(object_ref const name);
+
   bool is_named(object_ref const o);
   jtl::immutable_string name(object_ref const o);
   object_ref namespace_(object_ref const o);

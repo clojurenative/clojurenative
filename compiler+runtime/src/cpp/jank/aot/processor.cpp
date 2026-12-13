@@ -7,6 +7,7 @@
 #include <jtl/result.hpp>
 #include <jtl/string_builder.hpp>
 
+#include <jank/aot/resource.hpp>
 #include <jank/error/aot.hpp>
 #include <jank/error/system.hpp>
 #include <jank/aot/processor.hpp>
@@ -55,6 +56,7 @@ extern "C" jank_object_ref jank_var_intern_c(char const *, char const *);
 extern "C" jank_object_ref jank_deref(jank_object_ref);
 extern "C" jank_object_ref jank_call2(jank_object_ref, jank_object_ref, jank_object_ref);
 extern "C" void jank_module_register(char const *module, void (*fn)());
+extern "C" void jank_resource_register(char const *name, char const *data, jank_usize size);
 extern "C" void jank_module_set_loaded(char const *module);
 extern "C" jank_object_ref jank_parse_command_line_args(int, char const **);
 )");
@@ -73,7 +75,62 @@ extern "C" jank_object_ref jank_parse_command_line_args(int, char const **);
       sb("\n");
     }
 
-    /* TODO: Embed all registered resources. */
+    /* Bundle every file under the (user-supplied) resource paths into the
+     * executable, keyed by path relative to its resource root. Only the
+     * paths given on the command line are bundled; jank's own built-in
+     * paths (added later by the module loader) must not be baked in.
+     * `#embed` gives us the same portable, linker-independent embedding on
+     * Linux and macOS that the PCH below already relies on. */
+    std::vector<jtl::immutable_string> resource_roots;
+    {
+      auto const joined{ std::string_view{ util::cli::opts.module_path.data(),
+                                           util::cli::opts.module_path.size() } };
+      usize start{};
+      while(start < joined.size())
+      {
+        auto const end{ joined.find(module::loader::module_separator, start) };
+        auto const part{ joined.substr(start, end == std::string_view::npos
+                                                 ? joined.size() - start
+                                                 : end - start) };
+        if(!part.empty())
+        {
+          resource_roots.emplace_back(part.data(), part.size());
+        }
+        if(end == std::string_view::npos)
+        {
+          break;
+        }
+        start = end + 1;
+      }
+    }
+
+    auto const bundled{ collect_bundled_resources(resource_roots) };
+    auto const escape_literal{ [](std::string const &s) {
+      std::string escaped;
+      for(auto const c : s)
+      {
+        if(c == '"' || c == '\\')
+        {
+          escaped += '\\';
+        }
+        escaped += c;
+      }
+      return escaped;
+    } };
+
+    for(usize i{}; i < bundled.size(); ++i)
+    {
+      auto const &res{ bundled[i] };
+      if(res.name == "incremental.pch")
+      {
+        continue;
+      }
+      util::format_to(sb,
+                      "namespace\n{\n  unsigned char const jank_resource_data_{}[]\n  {\n"
+                      "    #embed \"{}\"\n  };\n}\n",
+                      i,
+                      escape_literal(res.path.generic_string()));
+    }
     if(util::cli::opts.target_runtime == util::cli::compilation_runtime::dynamic)
     {
       auto const pch_path{ util::find_pch(util::binary_version()) };
@@ -97,6 +154,20 @@ int main(int argc, const char** argv)
     jank_load_clojure_core();
 
     )");
+
+    for(usize i{}; i < bundled.size(); ++i)
+    {
+      auto const &res{ bundled[i] };
+      if(res.name == "incremental.pch")
+      {
+        continue;
+      }
+      util::format_to(sb,
+                      "jank_resource_register(\"{}\", reinterpret_cast<char const *>(jank_resource_data_{}), sizeof(jank_resource_data_{}));\n",
+                      escape_literal(res.name.c_str()),
+                      i,
+                      i);
+    }
 
     for(auto const n : namespaces)
     {

@@ -134,6 +134,30 @@
                     :exit)))
       (is (string= expected-output (-> default-output-file-path proc/sh :out))))))
 
+(deftest aot-resource-bundling
+  (let [alias-name  "resource-bundling"
+        module-path (module-path alias-name)
+        module "core"
+        expected-output (slurp (str "expected-output/" alias-name "/" module))
+        compile-command (compile-command module-path module {})]
+    (testing (str alias-name " & core")
+      (is (= 0 (->> compile-command
+                    (proc/sh {:out *out*
+                               :err *out*})
+                    :exit)))
+      (is (string= expected-output (-> default-output-file-path proc/sh :out))))
+    ;; The resource must come from the executable itself, not the filesystem,
+    ;; so run the compiled binary somewhere the resource path does not exist.
+    (testing "Executable in temp directory reads the bundled resource"
+      (let [dir (fs/create-temp-dir)]
+        (try
+          (fs/move default-output-file-path dir)
+          (is (string= expected-output (-> "./cli"
+                                           (proc/sh {:dir dir})
+                                           :out)))
+          (finally
+            (delete-tree-with-retry dir 5 100)))))))
+
 (defn -main []
   (when (empty? (System/getenv "JANK_SKIP_AOT_CHECK"))
     (proc/sh {:out *out* :err *out*} "jank check-health")
