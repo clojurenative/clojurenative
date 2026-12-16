@@ -1,4 +1,4 @@
-(defproject org.jank-lang/lein-template.jank "2026.11-1"
+(defproject org.clojurenative/lein-template.cljn "2026.11-1"
   :license {:name "MPL 2.0"
             :url "https://www.mozilla.org/en-US/MPL/2.0/"}
   :eval-in-leiningen true)

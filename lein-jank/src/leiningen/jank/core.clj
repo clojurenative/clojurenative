@@ -138,7 +138,7 @@
     (.destroyForcibly ^Process (:process (util/sh {} args)))
     (catch Exception e
       ;; Will print a nice message on failure like "Cannot run program
-      ;; 'jank': ..."
+      ;; 'cljn': ..."
       (lmain/abort (.getMessage e)))))
 
 (defn build-declarative-flags [project]
@@ -167,9 +167,9 @@
    5  "SIGTRAP: trace/breakpoint trap"})
 
 (defn shell-out! [project classpath prefix command compiler-args runtime-args]
-  (verify-executable! ["jank" "--help"])
+  (verify-executable! ["cljn" "--help"])
   (let [args (concat prefix
-                     ["jank" command "--module-path" classpath]
+                     ["cljn" command "--module-path" classpath]
                      ; The normal build dir would be <target dir>/_cache, but we want
                      ; to nest one level deeper, so that files from this project don't
                      ; interfere with files from the dependencies. So we specify our
