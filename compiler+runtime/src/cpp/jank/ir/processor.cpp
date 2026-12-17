@@ -481,7 +481,7 @@ namespace jank::ir
       * In the undefined arity case, the dynamic call will handle throwing an invalid arity
       * exception for us. */
     bool needs_dynamic_call{ true };
-    if(!expr->recursion_ref.fn_ctx->fn->is_variadic)
+    if(!expr->recursion_ref.fn_ctx->is_cpp_fn() && !expr->recursion_ref.fn_ctx->fn->is_variadic)
     {
       for(auto const &arity : expr->recursion_ref.fn_ctx->fn->arities)
       {

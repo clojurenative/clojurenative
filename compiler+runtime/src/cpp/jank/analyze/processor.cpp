@@ -1661,11 +1661,24 @@ namespace jank::analyze
                                          binding_type))
         {
           return error::analyze_invalid_cpp_capture(
-            util::format("The `{}` local cannot be captured, since its type `{}` is not copyable.",
+            util::format("The local `{}` cannot be captured, since its type `{}` is not copyable.",
                          sym->to_string(),
                          cpp_util::get_qualified_type_name(binding_type)),
-            meta_source(sym->get_meta()),
+            object_source(sym),
             latest_expansion(macro_expansions));
+        }
+
+        for(auto const fn : unwrapped_local.crossed_fns)
+        {
+          if(fn->fn_ctx->is_cpp_fn())
+          {
+            return error::analyze_invalid_cpp_capture(
+              util::format("The local `{}` cannot be captured across a `cpp/fn`, since that's not "
+                           "yet implemented.",
+                           sym->to_string()),
+              object_source(sym),
+              latest_expansion(macro_expansions));
+          }
         }
       }
 
@@ -1715,6 +1728,14 @@ namespace jank::analyze
     {
       auto &unwrapped_named_recursion(found_named_recursion.unwrap());
       local_frame::register_captures(current_frame, unwrapped_named_recursion);
+
+      if(unwrapped_named_recursion.fn_frame->fn_ctx->is_cpp_fn())
+      {
+        return error::analyze_invalid_cpp_call("Named recursion with `cpp/fn` is not "
+                                               "yet implemented.",
+                                               object_source(sym),
+                                               latest_expansion(macro_expansions));
+      }
 
       unwrapped_named_recursion.fn_frame->fn_ctx->is_named_recursive = true;
 
