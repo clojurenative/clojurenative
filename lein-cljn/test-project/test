@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -xeuo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+pushd "${here}/../"
+  lein install
+popd
+
+pushd "${here}"
+  if ! lein cljn run pass; then
+    echo "Bad exit on 'lein cljn run pass'"
+    exit 1
+  fi
+  if lein cljn run fail; then
+    echo "Bad exit on 'lein cljn run pass'"
+    exit 1
+  fi
+  if lein cljn bad-command; then
+    echo "Bad exit on 'lein cljn bad-command'"
+    exit 1
+  fi
+popd
