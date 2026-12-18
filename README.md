@@ -1,5 +1,5 @@
 <a href="https://jank-lang.org">
-  <img src="https://media.githubusercontent.com/media/jank-lang/jank/main/.github/img/banner.png" alt="jank banner" />
+  <img src="https://media.githubusercontent.com/media/jank-lang/jank/main/.github/img/banner.png" alt="cljn banner" />
 </a>
 
 <div align="center">
