@@ -1,5 +1,5 @@
-# lein-jank
+# lein-cljn
 
-A Leiningen plugin to manage, build, and test jank native projects.
+A Leiningen plugin to manage, build, and test ClojureNative native projects.
 
 Read more at [Hello, Leiningen](https://book.jank-lang.org/getting-started/03-hello-leiningen.html#hello-leiningen).
