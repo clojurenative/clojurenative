@@ -2,10 +2,10 @@
   :license {:name "MPL 2.0"
             :url "https://www.mozilla.org/en-US/MPL/2.0/"}
   :dependencies []
-  :plugins [[org.clojurenative/lein-cljn "2026.11-1"]]
-  :middleware [leiningen.jank/middleware]
+  :plugins [[org.clojurenative/lein-cljn "2026.12-1"]]
+  :middleware [leiningen.cljn/middleware]
   :main {{namespace}}
-  :profiles {:base {:jank {:target-dir "target/debug"
+  :profiles {:base {:cljn {:target-dir "target/debug"
                            :optimization-level 0}}
-             :release {:jank {:target-dir "target/release"
+             :release {:cljn {:target-dir "target/release"
                               :optimization-level 3}}})
