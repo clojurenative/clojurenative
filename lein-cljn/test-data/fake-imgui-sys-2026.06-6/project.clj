@@ -1,4 +1,4 @@
-(defproject org.clojurenative/fake-imgui-sys "2026.06-6"
+(defproject org.clojurenative.commons/fake-imgui-sys "2026.06-6"
   :description "FIXME: write description"
   :url "https://example.com/FIXME"
   :license {:name "MPL 2.0"
