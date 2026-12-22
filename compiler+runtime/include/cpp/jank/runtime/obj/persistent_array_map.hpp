@@ -70,7 +70,7 @@ namespace jank::runtime::obj
                                             sizeof...(args));
     }
 
-    static persistent_array_map_ref create_from_seq(object_ref const seq);
+    static object_ref create_from_seq(object_ref const seq);
 
     /* behavior::get */
     [[gnu::always_inline, gnu::flatten, gnu::hot]]
