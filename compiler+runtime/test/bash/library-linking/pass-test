@@ -33,9 +33,9 @@
 (when (= os :windows)
   (def mingw-import-lib "libfoo.dll.a"))
 
-(def exe-output (if (= os :windows)
-                  "a.exe"
-                  "a.out"))
+(def exe-name "test")
+(def exe-output (cond-> exe-name
+                  (= os :windows) (str exe-name ".exe")))
 
 (defn run-jank [link-dir lib]
   (let [command (format "jank --module-path src %s -l%s run-main main"
@@ -46,11 +46,12 @@
     (:out (proc/sh {:err :out} command))))
 
 (defn compile-and-run-jank [link-dir lib]
-  (let [command (format "jank --module-path src %s -l%s compile main"
+  (let [command (format "jank --module-path src %s -l%s compile main --name %s"
                               (if link-dir
                                 (str "-L " link-dir)
                                 "")
-                              lib)
+                              lib
+                              exe-name)
         compile-res (:out (proc/sh {:err :out} command))
         compile-run-res (:out (proc/sh {:err :out} (str "target/" exe-output)))]
     (str compile-res "\n" compile-run-res)))
