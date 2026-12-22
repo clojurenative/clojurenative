@@ -2,6 +2,7 @@
           {
             struct foo
             {
+              foo() = default;
               foo(foo const&) = delete;
               int a{ 42 };
             };
@@ -10,6 +11,6 @@
             { return f->a; }
           }")
 (let* [foo (cpp/new cpp/jank.cpp.call.global.pass_pointer_to_non_copyable_value.foo)
-       a (cpp/jank.cpp.call.global.pass_nullptr_to_array.get_a foo)]
+       a (cpp/jank.cpp.call.global.pass_pointer_to_non_copyable_value.get_a foo)]
   (if (= 42 a)
     :success))
