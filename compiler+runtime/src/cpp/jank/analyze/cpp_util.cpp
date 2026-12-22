@@ -2032,8 +2032,9 @@ namespace jank::analyze::cpp_util
    * out ourselves. The benefit, though, is that we're not checking *if* two types are compatible.
    * We're checking *how* they're compatible. In other words, we're checking what we need to
    * do in order to make them compatible, with the knowledge that there's something we can do. */
-  implicit_conversion_action
-  determine_implicit_conversion(jtl::ptr<void> expr_type, jtl::ptr<void> const expected_type)
+  implicit_conversion_action determine_implicit_conversion(jtl::ptr<void> expr_type,
+                                                           jtl::ptr<void> const expected_type,
+                                                           bool const for_pointer)
   {
     //util::println("determine_implicit_conversion expr type {} (canon {}), expected type {} (canon "
     //              "{}), underlying "
@@ -2056,7 +2057,7 @@ namespace jank::analyze::cpp_util
        || (is_untyped_object(expr_type) && is_untyped_object(expected_type)))
     {
       /* We may have a type which is not copyable. */
-      if(!cpp_util::is_constructible(expected_type, expr_type))
+      if(!for_pointer && !cpp_util::is_constructible(expected_type, expr_type))
       {
         return implicit_conversion_action::unknown;
       }
@@ -2141,7 +2142,9 @@ namespace jank::analyze::cpp_util
         return implicit_conversion_action::none;
       }
 
-      auto const res{ determine_implicit_conversion(expr_pointee_type, expected_pointee_type) };
+      auto const res{
+        determine_implicit_conversion(expr_pointee_type, expected_pointee_type, true)
+      };
       switch(res)
       {
         case implicit_conversion_action::none:
