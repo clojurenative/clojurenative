@@ -35,7 +35,7 @@
 
 (def exe-name "test")
 (def exe-output (cond-> exe-name
-                  (= os :windows) (str exe-name ".exe")))
+                  (= os :windows) (str ".exe")))
 
 (defn run-jank [link-dir lib]
   (let [command (format "jank --module-path src %s -l%s run-main main"
