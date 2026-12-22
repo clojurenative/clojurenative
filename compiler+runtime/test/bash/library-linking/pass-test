@@ -33,7 +33,7 @@
 (when (= os :windows)
   (def mingw-import-lib "libfoo.dll.a"))
 
-(def exe-output (cond-> exe-name
+(def exe-output (cond-> "test"
                   (= os :windows) (str ".exe")))
 
 (defn run-jank [link-dir lib]
