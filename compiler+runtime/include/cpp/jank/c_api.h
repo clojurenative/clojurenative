@@ -47,9 +47,12 @@ extern "C"
    *
    * When the failure value is also a valid result, such as with numbers, check
    * `jank_error_occurred` to know if a new error occurred. A successful call does not clear
-   * an existing error, so you check often. Call `jank_error_clear` before an operation
+   * an existing error, so you need to check regularly. Call `jank_error_clear` before an operation
    * if you intend to check `jank_error_occurred` after it. A failing call replaces any
    * earlier error, losing track of it.
+   *
+   * Error tracking is thread-local. Pointers to errors must not cross thread unless the error
+   * is taken and thus owned (via `jank_error_take`).
    *
    * Errors are opaque. You can only report them to see what's inside. Errors can come from a
    * jank compiler error, a thrown jank object, a C++ std::exception, or anything else which
