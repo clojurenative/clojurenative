@@ -33,7 +33,6 @@
 (when (= os :windows)
   (def mingw-import-lib "libfoo.dll.a"))
 
-(def exe-name "test")
 (def exe-output (cond-> exe-name
                   (= os :windows) (str ".exe")))
 
@@ -51,7 +50,7 @@
                                 (str "-L " link-dir)
                                 "")
                               lib
-                              exe-name)
+                              exe-output)
         compile-res (:out (proc/sh {:err :out} command))
         compile-run-res (:out (proc/sh {:err :out} (str "target/" exe-output)))]
     (str compile-res "\n" compile-run-res)))
