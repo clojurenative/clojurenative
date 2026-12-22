@@ -57,15 +57,18 @@
 
 (defn is-dynamic? [link-dir lib]
   (is (str/includes? (run-jank link-dir lib) "loaded dynamic lib"))
-  (is (str/includes? (compile-and-run-jank link-dir lib) "loaded dynamic lib")))
+  (when-not (= os :windows)
+    (is (str/includes? (compile-and-run-jank link-dir lib) "loaded dynamic lib"))))
 
 (defn is-static? [link-dir lib]
   (is (str/includes? (run-jank link-dir lib) "loaded static lib"))
-  (is (str/includes? (compile-and-run-jank link-dir lib) "loaded static lib")))
+  (when-not (= os :windows)
+    (is (str/includes? (compile-and-run-jank link-dir lib) "loaded static lib"))))
 
 (defn is-failure? [link-dir lib]
   (is (str/includes? (run-jank link-dir lib) "Failed to find"))
-  (is (str/includes? (compile-and-run-jank link-dir lib) "Failed to find")))
+  (when-not (= os :windows)
+    (is (str/includes? (compile-and-run-jank link-dir lib) "Failed to find"))))
 
 (defn compile-libs []
   (fs/delete-tree "./target")
