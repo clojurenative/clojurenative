@@ -33,9 +33,9 @@ namespace jank::runtime::obj
   {
   }
 
-  persistent_array_map_ref persistent_array_map::create_from_seq(object_ref const seq)
+  object_ref persistent_array_map::create_from_seq(object_ref const seq)
   {
-    transient_array_map transient{};
+    object_ref transient{ make_box<transient_array_map>() };
     auto const r{ make_sequence_range(seq) };
     for(auto it(r.begin()); it != r.end(); ++it)
     {
@@ -47,9 +47,9 @@ namespace jank::runtime::obj
                                                seq.to_code_string()) };
       }
       auto const val(*it);
-      transient.assoc_in_place(key, val);
+      transient = runtime::assoc_in_place(transient, key, val);
     }
-    return transient.to_persistent();
+    return runtime::persistent(transient);
   }
 
   object_ref persistent_array_map::find(object_ref const key) const
