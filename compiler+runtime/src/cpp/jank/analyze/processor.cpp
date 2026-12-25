@@ -1250,6 +1250,7 @@ namespace jank::analyze
       {            make_box<symbol>("let*"),             &processor::analyze_let },
       {          make_box<symbol>("letfn*"),           &processor::analyze_letfn },
       {           make_box<symbol>("loop*"),            &processor::analyze_loop },
+      {            make_box<symbol>("set!"),        &processor::analyze_set_bang },
       {              make_box<symbol>("if"),              &processor::analyze_if },
       {           make_box<symbol>("quote"),           &processor::analyze_quote },
       {             make_box<symbol>("var"),        &processor::analyze_var_call },
@@ -3512,6 +3513,74 @@ namespace jank::analyze
         return jtl::make_ref<expr::set>(position, current_frame, true, o, std::move(exprs), meta);
       },
       o);
+  }
+
+  processor::expression_result
+  processor::analyze_set_bang(runtime::obj::persistent_list_ref const l,
+                              local_frame_ptr const current_frame,
+                              expression_position const position,
+                              jtl::option<expr::function_context_ref> const &fn_ctx,
+                              bool const needs_box)
+  {
+    auto const pop_macro_expansions{ push_macro_expansions(*this, l) };
+    auto const count(l->count());
+    if(count < 3)
+    {
+      return error::analyze_invalid_let("The `set!` form is missing a target and value.",
+                                        object_source(l),
+                                        latest_expansion(macro_expansions));
+    }
+    if(count > 3)
+    {
+      return error::analyze_invalid_let("The `set!` form received too many arguments.",
+                                        object_source(l->next().next().next().first()),
+                                        latest_expansion(macro_expansions));
+    }
+
+    auto const target_obj{ l->next().first() };
+    if(target_obj.get_type() != object_type::symbol)
+    {
+      return error::analyze_invalid_let("The `set!` target must be a symbol.",
+                                        object_source(target_obj),
+                                        latest_expansion(macro_expansions));
+    }
+
+    auto const target_sym{ expect_object<obj::symbol>(target_obj) };
+    auto const value_obj{ l->next().next().first() };
+
+    auto const found_local{ current_frame->find_local_or_capture(target_sym) };
+    if(found_local.is_some())
+    {
+      return error::analyze_invalid_let(
+        util::format(
+          "The local `{}` cannot be assigned with `set!`. Use `cpp/=` to mutate locals instead.",
+          target_sym->to_string()),
+        object_source(target_sym),
+        latest_expansion(macro_expansions));
+    }
+
+    auto const qualified_sym{ __rt_ctx->qualify_symbol(target_sym) };
+    auto const target_var{ __rt_ctx->find_var(qualified_sym) };
+    if(target_var.is_some())
+    {
+      auto const var_form(
+        make_box<obj::persistent_list>(std::in_place, make_box<obj::symbol>("var"), target_obj));
+      auto const bind_form(
+        make_box<obj::persistent_list>(std::in_place,
+                                       make_box<obj::symbol>("cpp/jank.runtime.var_bind_root"),
+                                       var_form,
+                                       value_obj));
+      auto const do_form(make_box<obj::persistent_list>(std::in_place,
+                                                        make_box<obj::symbol>("do"),
+                                                        bind_form,
+                                                        value_obj));
+      return analyze(do_form, current_frame, position, fn_ctx, needs_box);
+    }
+
+    return error::analyze_unresolved_symbol(
+      util::format("The symbol `{}` could not be resolved.", target_sym->to_string()),
+      object_source(target_sym),
+      latest_expansion(macro_expansions));
   }
 
   processor::expression_result

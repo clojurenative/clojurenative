@@ -216,6 +216,7 @@
     clojure.core-test.reset-bang
     clojure.core-test.rest
     clojure.core-test.reverse
+    clojure.core-test.set-bang
     ; clojure.core-test.reversible-qmark ; TODO: port reversible?, TODO: port object-array
     ; clojure.core-test.rseq ; TODO: port rseq
     clojure.core-test.run-bang
