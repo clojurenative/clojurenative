@@ -4056,6 +4056,178 @@
   [x]
   (cpp/jank.runtime.is_fn x))
 
+;; Protocols.
+(def ^:private protocol-default-dispatch :clojure.core/protocol-default)
+
+(defn- protocol-dispatch-value
+  [x]
+  (if (nil? x)
+    nil
+    (or (:jank/protocol-dispatch (meta x))
+        (cpp/jank.runtime.type x))))
+
+(defn- protocol-type-dispatch-value
+  [type]
+  (cond
+    (nil? type) nil
+    (symbol? type) type
+    :else (protocol-dispatch-value type)))
+
+(defn- throw-missing-protocol-method
+  [method x]
+  (throw (ex-info (str "No implementation of method `" method "` was found for dispatch value `"
+                       (pr-str (protocol-dispatch-value x))
+                       "`.")
+                  {:method method
+                   :dispatch-value (protocol-dispatch-value x)})))
+
+(defmacro defprotocol
+  [name & sigs]
+  (let [doc (if (string? (first sigs)) (first sigs) nil)
+        sigs (if doc (next sigs) sigs)
+        attr-map (if (map? (first sigs)) (first sigs) {})
+        sigs (if (map? (first sigs)) (next sigs) sigs)
+        method-sigs (map (fn [sig]
+                           (let [mname (first sig)
+                                 mtail (rest sig)
+                                 mdoc (if (string? (last mtail)) (last mtail) nil)
+                                 marglists (if mdoc (butlast mtail) mtail)]
+                             {:name mname
+                              :doc mdoc
+                              :arglists marglists}))
+                         sigs)
+        protocol-data {:on name
+                       :var name
+                       :sigs (into {} (map (fn [{:keys [name arglists]}]
+                                             [(list 'quote name) (list 'quote arglists)]))
+                                   method-sigs)
+                       :methods (into [] (map (fn [{:keys [name]}]
+                                                (symbol *ns* name))
+                                              method-sigs))}
+        protocol-meta (if doc (assoc attr-map :doc doc) attr-map)
+        method-defs (map (fn [{:keys [name doc arglists]}]
+                           (let [mmeta (cond-> {:arglists (list 'quote arglists)}
+                                         doc (assoc :doc doc))]
+                             `(do
+                                (defmulti ~(with-meta name mmeta)
+                                  (fn [x# & _#] (protocol-dispatch-value x#))
+                                  :default protocol-default-dispatch)
+                                (defmethod ~name protocol-default-dispatch
+                                  [x# & _#]
+                                  (throw-missing-protocol-method '~name x#)))))
+                         method-sigs)]
+    `(do
+       (def ~(with-meta name protocol-meta) '~protocol-data)
+       ~@method-defs
+       (var ~name))))
+
+(defn satisfies?
+  "Returns true if x provides all methods of protocol."
+  [protocol x]
+  (let [p (if (var? protocol) (deref protocol) protocol)
+        dispatch-value (protocol-dispatch-value x)
+        methods (:methods p)]
+    (and (map? p)
+         (every? (fn [method-sym]
+                   (let [method-var (cpp/jank.runtime.find_var method-sym)]
+                     (and method-var
+                          (cpp/jank.runtime.get_method
+                            (deref method-var)
+                            dispatch-value))))
+                 methods))))
+
+(defn extends?
+  "Returns true if atype explicitly extends protocol."
+  [protocol atype]
+  (let [p (if (var? protocol) (deref protocol) protocol)
+        dispatch-value (protocol-type-dispatch-value atype)
+        methods (:methods p)]
+    (and (map? p)
+         (every? (fn [method-sym]
+                   (let [method-var (cpp/jank.runtime.find_var method-sym)]
+                     (and method-var
+                          (cpp/jank.runtime.get_method
+                            (deref method-var)
+                            dispatch-value))))
+                 methods))))
+
+(defmacro extend-type
+  [atype & specs]
+  (let [dispatch-value `(protocol-type-dispatch-value ~atype)
+        entries (loop [remaining specs
+                       current-protocol nil
+                       current-methods []
+                       out []]
+                  (if (empty? remaining)
+                    (if current-protocol
+                      (conj out [current-protocol current-methods])
+                      out)
+                    (let [entry (first remaining)]
+                      (if (symbol? entry)
+                        (recur (next remaining)
+                               entry
+                               []
+                               (if current-protocol
+                                 (conj out [current-protocol current-methods])
+                                 out))
+                        (recur (next remaining)
+                               current-protocol
+                               (conj current-methods entry)
+                               out)))))
+        methods (mapcat (fn [[_protocol ms]]
+                          (map (fn [m]
+                                 (let [mname (first m)
+                                       args (second m)
+                                       body (nnext m)]
+                                   `(defmethod ~mname ~dispatch-value
+                                      ~args
+                                      ~@body)))
+                               ms))
+                        entries)]
+    `(do
+       ~@methods
+       nil)))
+
+(defmacro extend-protocol
+  [protocol & specs]
+  (let [entries (loop [remaining specs
+                       current-type nil
+                       current-type-set? false
+                       current-methods []
+                       out []]
+                  (if (empty? remaining)
+                    (if current-type-set?
+                      (conj out [current-type current-methods])
+                      out)
+                    (let [entry (first remaining)]
+                      (if (seq? entry)
+                        (recur (next remaining)
+                               current-type
+                               current-type-set?
+                               (conj current-methods entry)
+                               out)
+                        (recur (next remaining)
+                               entry
+                               true
+                               []
+                               (if current-type-set?
+                                 (conj out [current-type current-methods])
+                                 out))))))
+        forms (mapcat (fn [[atype methods]]
+                        (map (fn [m]
+                               (let [mname (first m)
+                                     args (second m)
+                                     body (nnext m)]
+                                 `(defmethod ~mname (protocol-type-dispatch-value ~atype)
+                                    ~args
+                                    ~@body)))
+                             methods))
+                      entries)]
+    `(do
+       ~protocol
+       ~@forms
+       nil)))
+
 ;; Multimethods.
 (defn- check-valid-options
   "Throws an exception if the given option map contains keys not listed
