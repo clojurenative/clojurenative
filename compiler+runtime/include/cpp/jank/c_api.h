@@ -76,6 +76,36 @@ extern "C"
    * clear or free the error. If the error is NULL, nothing happens. */
   void jank_error_report(jank_error const *e);
 
+  /***** PRE-INITIALIZATION CONFIGURATION *****/
+  void jank_override_resource_dir(char const * const jank_resource_dir);
+  void jank_set_eagerness(bool const eager);
+  void jank_add_include_path(char const * const path);
+
+  /***** INITIALIZATION *****/
+  int jank_init_static(int const argc,
+                       char const ** const argv,
+                       jank_bool const init_default_ctx,
+                       int (*fn)(int const, char const ** const));
+  int jank_init_dynamic(int const argc,
+                        char const ** const argv,
+                        jank_bool const init_default_ctx,
+                        char const * const pch_data,
+                        jank_usize pch_size,
+                        int (*fn)(int const, char const ** const));
+  int jank_init_dynamic_embedded(jank_bool const init_default_ctx,
+                                 char const * const pch_data,
+                                 jank_usize pch_size);
+  void jank_shutdown_dynamic_embedded();
+  void jank_init_core_libs();
+
+  /***** RUNTIME CONFIGURATION *****/
+  void jank_resource_register(char const *name, char const *data, jank_usize size);
+  void jank_module_register(char const *module, void (*fn)());
+  void jank_module_set_loaded(char const *module);
+
+  /***** HEALTH *****/
+  bool jank_check_health();
+
   /***** EVALUATION *****/
   jank_object_ref jank_read_string(jank_object_ref s);
   jank_object_ref jank_read_string_c(char const * const s);
@@ -171,10 +201,15 @@ extern "C"
                               jank_object_ref a10,
                               jank_object_ref rest);
 
+  /***** KEYWORDS *****/
   jank_object_ref jank_keyword_intern(jank_object_ref ns, jank_object_ref name);
+
+  /***** CONSTANTS *****/
   jank_object_ref jank_const_nil();
   jank_object_ref jank_const_true();
   jank_object_ref jank_const_false();
+
+  /***** SCALAR OBJECTS *****/
   jank_object_ref jank_integer_create(jank_i64 i);
   jank_object_ref jank_big_integer_create(char const * const s);
   jank_object_ref jank_big_decimal_create(char const * const s);
@@ -187,17 +222,19 @@ extern "C"
   jank_object_ref jank_uuid_create(char const *s);
   jank_object_ref jank_inst_create(char const *s);
 
+  /***** COLLECTIONS *****/
   jank_object_ref jank_list_create(jank_u64 size, ...);
   jank_object_ref jank_vector_create(jank_u64 size, ...);
   jank_object_ref jank_map_create(jank_u64 pairs, ...);
   jank_object_ref jank_set_create(jank_u64 size, ...);
 
+  /***** NATIVE INTEROP *****/
   jank_object_ref jank_box(char const *type, void const *o);
   char const *jank_box_type(jank_object_ref o);
   void *jank_unbox(char const *type, jank_object_ref o);
-  void *jank_unbox_with_source(char const *type, jank_object_ref o, jank_object_ref source);
-  void *jank_unbox_with_source_c(char const *type, jank_object_ref o, char const *source);
+  jank_object_ref jank_tag_pointer(void *ptr);
 
+  /***** FUNCTIONS *****/
   jank_arity_flags jank_function_build_arity_flags(jank_u8 highest_fixed_arity,
                                                    jank_bool is_variadic,
                                                    jank_bool is_variadic_ambiguous);
@@ -275,6 +312,7 @@ extern "C"
                                                       jank_object_ref,
                                                       jank_object_ref));
 
+  /***** CLOSURES *****/
   jank_object_ref jank_closure_create(jank_arity_flags arity_flags, void *context);
   void jank_closure_set_arity0(jank_object_ref fn, jank_object_ref (*f)(jank_object_ref));
   void jank_closure_set_arity1(jank_object_ref fn,
@@ -349,8 +387,11 @@ extern "C"
                                                      jank_object_ref,
                                                      jank_object_ref));
 
+  /***** OBJECT PREDICATES *****/
   jank_bool jank_truthy(jank_object_ref o);
   jank_bool jank_equal(jank_object_ref l, jank_object_ref r);
+
+  /***** CONVERSIONS *****/
   jank_uhash jank_to_hash(jank_object_ref o);
   char const *jank_to_string(jank_object_ref o);
   char const *jank_to_code_string(jank_object_ref o);
@@ -358,49 +399,24 @@ extern "C"
   jank_f64 jank_to_real(jank_object_ref o);
   jank_i64 jank_shift_mask_case_integer(jank_object_ref o, jank_i64 shift, jank_i64 mask);
 
+  /***** SEQUENCES *****/
   jank_object_ref jank_first(jank_object_ref o);
   jank_object_ref jank_second(jank_object_ref o);
 
+  /***** METADATA *****/
+  /* TODO: jank_meta_get, jank_meta_set, jank_with_meta */
   void jank_set_meta(jank_object_ref o, jank_object_ref meta);
 
+  /***** DEREFERENCE *****/
   jank_object_ref jank_deref(jank_object_ref o);
 
-  jank_object_ref jank_tag_pointer(void *ptr);
-
+  /***** THROWING *****/
   void jank_throw(jank_object_ref o);
+
+  /***** PROFILING *****/
   void jank_profile_enter(char const *label);
   void jank_profile_exit(char const *label);
   void jank_profile_report(char const *label);
-
-  void jank_resource_register(char const *name, char const *data, jank_usize size);
-  void jank_module_register(char const *module, void (*fn)());
-  void jank_module_set_loaded(char const *module);
-
-  void jank_init_base();
-  int jank_init_static(int const argc,
-                       char const ** const argv,
-                       jank_bool const init_default_ctx,
-                       int (*fn)(int const, char const ** const));
-  int jank_init_dynamic(int const argc,
-                        char const ** const argv,
-                        jank_bool const init_default_ctx,
-                        char const * const pch_data,
-                        jank_usize pch_size,
-                        int (*fn)(int const, char const ** const));
-
-  void jank_override_resource_dir(char const * const jank_resource_dir);
-  void jank_set_eagerness(bool const eager);
-  void jank_add_include_path(char const * const path);
-  int jank_init_dynamic_embedded(jank_bool const init_default_ctx,
-                                 char const * const pch_data,
-                                 jank_usize pch_size);
-  void jank_shutdown_dynamic_embedded();
-
-  void jank_init_core_libs();
-
-  bool jank_check_health();
-
-  jank_object_ref jank_parse_command_line_args(int const argc, char const * const * const argv);
 
 #ifdef __cplusplus
 }

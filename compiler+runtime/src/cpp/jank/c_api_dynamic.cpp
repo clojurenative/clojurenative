@@ -22,6 +22,8 @@ using jank::c_api::guard_void;
 
 extern "C"
 {
+  void jank_init_base();
+
   void jank_override_resource_dir(char const * const jank_resource_dir)
   {
     guard_void([&]() { jank::util::resource_dir_override = jank_resource_dir; });
@@ -55,7 +57,7 @@ extern "C"
         int ret{};
 
         /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
-     * unable to catch some exceptions thrown by JIT-compiled frames. */
+         * unable to catch some exceptions thrown by JIT-compiled frames. */
         cpptrace::try_catch(
           [&] {
             if(pch_data)
@@ -117,7 +119,7 @@ extern "C"
         int ret{};
 
         /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
-     * unable to catch some exceptions thrown by JIT-compiled frames. */
+         * unable to catch some exceptions thrown by JIT-compiled frames. */
         cpptrace::try_catch(
           [&] {
             if(pch_data)

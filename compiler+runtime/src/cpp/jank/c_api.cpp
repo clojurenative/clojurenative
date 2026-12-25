@@ -31,6 +31,8 @@ using jank::c_api::function_arity;
 
 extern "C"
 {
+  void jank_init_base();
+
   jank_object_ref jank_read_string(jank_object_ref const s)
   {
     return guard(
@@ -692,30 +694,6 @@ extern "C"
       nullptr);
   }
 
-  void *jank_unbox_with_source(char const * const type,
-                               jank_object_ref const o,
-                               jank_object_ref const source)
-  {
-    return guard(
-      [&]() -> void * {
-        return _jank_unbox_with_source(type,
-                                       object_ref{ reinterpret_cast<object *>(o) },
-                                       object_ref{ reinterpret_cast<object *>(source) });
-      },
-      nullptr);
-  }
-
-  void *jank_unbox_with_source_c(char const * const type,
-                                 jank_object_ref const o,
-                                 char const * const source)
-  {
-    return guard(
-      [&]() -> void * {
-        return _jank_unbox_with_source(type, object_ref{ reinterpret_cast<object *>(o) }, source);
-      },
-      nullptr);
-  }
-
   jank_arity_flags jank_function_build_arity_flags(jank_u8 const highest_fixed_arity,
                                                    jank_bool const is_variadic,
                                                    jank_bool const is_variadic_ambiguous)
@@ -1316,19 +1294,19 @@ extern "C"
       SetConsoleCP(CP_UTF8);
 #else
       /* To handle UTF-8, we set the locale to the current environment locale.
-     * Usage of the local locale allows better localization.
-     * Notably, this might make text encoding become more platform dependent. */
+       * Usage of the local locale allows better localization.
+       * Notably, this might make text encoding become more platform dependent. */
       std::locale::global(std::locale(""));
 #endif
 
       /* Number parsing needs to remain as the US default of decimal separators so that folks
-     * in other locales can have their numbers parsed properly. Otherwise, someone with a
-     * locale which uses comma as the decimal point might input 3.14 in some jank source
-     * and not have it parse properly. */
+       * in other locales can have their numbers parsed properly. Otherwise, someone with a
+       * locale which uses comma as the decimal point might input 3.14 in some jank source
+       * and not have it parse properly. */
       std::setlocale(LC_NUMERIC, "C");
 
       /* The GC needs to initialized even before arg parsing, since our native types,
-     * like strings, use the GC for allocations. It can still be configured later. */
+       * like strings, use the GC for allocations. It can still be configured later. */
       GC_set_all_interior_pointers(1);
       GC_init();
       GC_allow_register_threads();
@@ -1382,22 +1360,5 @@ extern "C"
         return ret;
       },
       1);
-  }
-
-  jank_object_ref jank_parse_command_line_args(int const argc, char const * const * const argv)
-  {
-    return guard(
-      [&]() -> jank_object_ref {
-        obj::transient_vector trans;
-        auto const args{ util::cli::parse_into_vector(argc, argv) };
-
-        for(auto const &arg : args)
-        {
-          trans.conj_in_place(make_box(arg));
-        }
-
-        return trans.to_persistent().erase().raw();
-      },
-      jank_object_ref{});
   }
 }
