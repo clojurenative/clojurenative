@@ -30,6 +30,7 @@ namespace jank::nrepl::server
     struct impl;
 
     native_server();
+    native_server(u16 port);
 
     jtl::immutable_string get_endpoint() const;
     jtl::immutable_string get_address() const;
