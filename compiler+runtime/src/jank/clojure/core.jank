@@ -100,7 +100,7 @@
 (def ^{:arglists '([o])}
   type
   (fn* type [o]
-    (cpp/jank.runtime.object_type_str (cpp/.get_type o))))
+    (cpp/jank.runtime.to_unqualified_symbol (cpp/jank.runtime.type o))))
 
 (def ^{:arglists '([obj m])
        :doc "Returns an object of the same type and value as obj, with
@@ -4061,10 +4061,8 @@
 
 (defn- protocol-dispatch-value
   [x]
-  (if (nil? x)
-    nil
-    (or (:jank/protocol-dispatch (meta x))
-        (cpp/jank.runtime.type x))))
+  (when-not (nil? x)
+    (type x)))
 
 (defn- protocol-type-dispatch-value
   [type]
@@ -5182,12 +5180,21 @@
   [x]
   (first (next x)))
 
+(defn- runtime-class-of
+  [x]
+  (when-not (nil? x)
+    (type x)))
+
 (defn instance?
   "Evaluates x and tests if it is an instance of the class
   c. Returns true or false"
   [c x]
-  ;; (. c (isInstance x))
-  (throw (ex-info "TODO: port instance?" {})))
+  (let [class-tag (when (symbol? c)
+                    c)]
+    (boolean
+      (and class-tag
+           (some? x)
+           (= class-tag (runtime-class-of x))))))
 
 (defn to-array
   "Returns an array of Objects containing the contents of coll, which
@@ -5503,22 +5510,6 @@
   ;; (.getErrorMode a)
   (throw (ex-info "TODO: port error-mode"  {})))
 
-(defn agent-errors
-  "DEPRECATED: Use 'agent-error' instead.
-  Returns a sequence of the exceptions thrown during asynchronous
-  actions of the agent."
-  [a]
-  (when-let [e (agent-error a)]
-    (list e)))
-
-(defn clear-agent-errors
-  "DEPRECATED: Use 'restart-agent' instead.
-  Clears any exceptions thrown during asynchronous actions of the
-  agent, allowing subsequent actions to occur."
-  [#_clojure.lang.Agent a]
-  ;; (restart-agent a (.deref a))
-  (throw (ex-info "TODO: port clear-agent-errors"  {})))
-
 (defn shutdown-agents
   "Initiates a shutdown of the thread pools that back the agent
   system. Running actions will complete, but no new actions will be
@@ -5720,11 +5711,6 @@
 (defmacro declare
   "defs the supplied var names with no bindings, useful for making forward declarations."
   [& names] `(do ~@(map #(list 'def (vary-meta % assoc :declared true)) names)))
-
-(defn replicate
-  "DEPRECATED: Use 'repeat' instead.
-   Returns a lazy seq of n xs."
-  [n x] (take n (repeat x)))
 
 (defn merge
   "Returns a map that consists of the rest of the maps conj-ed onto
@@ -5933,9 +5919,8 @@
 
 (defn class
   "Returns the Class of x"
-  #_Class [#_Object x]
-  ;; (if (nil? x) x (. x (getClass)))
-  (throw (ex-info "TODO: port class"  {})))
+  [x]
+  (runtime-class-of x))
 
 (defn num
   "Coerce to Number"
@@ -6502,16 +6487,6 @@
   (with-out-str
     (apply println xs)))
 
-(defn ^:private elide-top-frames
-  [#_Throwable ex class-name]
-  ;; (let [tr (.getStackTrace ex)]
-  ;;   (doto ex
-  ;;     (.setStackTrace
-  ;;       (when tr
-  ;;         (into-array StackTraceElement
-  ;;           (drop-while #(= class-name (.getClassName ^StackTraceElement %1)) tr))))))
-  (throw (ex-info "TODO: port elide-top-frames"  {})))
-
 (defn test
   "test [v] finds fn at key :test in var metadata and calls it,
   presuming failure will throw exception"
@@ -6712,16 +6687,6 @@
   ;;    (take-while (mk-bound-fn sc start-test start-key)
   ;;                (if ((mk-bound-fn sc end-test end-key) e) s (next s))))
    (throw (ex-info "TODO: port rsubseq"  {}))))
-
-(defn add-classpath
-  "DEPRECATED
-
-  Adds the url (String or URL object) to the classpath per
-  URLClassLoader.addURL"
-  [url]
-  (println "WARNING: add-classpath is deprecated")
-  ;; (clojure.lang.RT/addURL url)
-  (throw (ex-info "TODO: port add-classpath"  {})))
 
 (defn mix-collection-hash
   "Mix final collection hash for ordered or unordered collections.
@@ -7000,80 +6965,13 @@
 (defn class?
   "Returns true if x is an instance of Class"
   [x]
-  ;; (instance? Class x)
-  (throw (ex-info "TODO: port class?"  {})))
-
-(defn- is-annotation? [c]
-  ;; (and (class? c)
-  ;;      (.isAssignableFrom java.lang.annotation.Annotation c))
-  (throw (ex-info "TODO: port is-annotation?"  {})))
-
-(defn- is-runtime-annotation? [#_Class c]
-  ;; (boolean
-  ;;  (and (is-annotation? c)
-  ;;       (when-let [^java.lang.annotation.Retention r
-  ;;                  (.getAnnotation c java.lang.annotation.Retention)]
-  ;;         (= (.value r) java.lang.annotation.RetentionPolicy/RUNTIME))))
-  (throw (ex-info "TODO: port is-runtime-annotation?"  {})))
-
-(defn- descriptor [#_Class c]
-  ;; (clojure.asm.Type/getDescriptor c)
-  (throw (ex-info "TODO: port descriptor"  {})))
-
-(declare process-annotation)
-
-(defn- add-annotation [#_clojure.asm.AnnotationVisitor av name v]
-  ;; (cond
-  ;;  (vector? v) (let [avec (.visitArray av name)]
-  ;;                (doseq [vval v]
-  ;;                  (add-annotation avec "value" vval))
-  ;;                (.visitEnd avec))
-  ;;  (symbol? v) (let [ev (eval v)]
-  ;;                (cond
-  ;;                 (instance? java.lang.Enum ev)
-  ;;                 (.visitEnum av name (descriptor (class ev)) (str ev))
-  ;;                 (class? ev) (.visit av name (clojure.asm.Type/getType ev))
-  ;;                 :else (throw (IllegalArgumentException.
-  ;;                               (str "Unsupported annotation value: " v " of class " (class ev))))))
-  ;;  (seq? v) (let [[nested nv] v
-  ;;                 c (resolve nested)
-  ;;                 nav (.visitAnnotation av name (descriptor c))]
-  ;;             (process-annotation nav nv)
-  ;;             (.visitEnd nav))
-  ;;  :else (.visit av name v))
-  (throw (ex-info "TODO: port add-annotation"  {})))
-
-(defn- process-annotation [av v]
-  (if (map? v)
-    (doseq [[k v] v]
-      (add-annotation av (name k) v))
-    (add-annotation av "value" v)))
-
-(defn- add-annotations
-  ([visitor m] (add-annotations visitor m nil))
-  ([visitor m i]
-    ;;  (doseq [[k v] m]
-    ;;    (when (symbol? k)
-    ;;      (when-let [c (resolve k)]
-    ;;        (when (is-annotation? c)
-    ;;                                     ;this is known duck/reflective as no common base of ASM Visitors
-    ;;          (let [av (if i
-    ;;                     (.visitParameterAnnotation visitor i (descriptor c)
-    ;;                                                (is-runtime-annotation? c))
-    ;;                     (.visitAnnotation visitor (descriptor c)
-    ;;                                       (is-runtime-annotation? c)))]
-    ;;            (process-annotation av v)
-    ;;            (.visitEnd av))))))
-   (throw (ex-info "TODO: port add-annotations"  {}))))
+  (symbol? x))
 
 (defn bases
   "Returns the immediate superclass and direct interfaces of c, if any"
   [#_Class c]
-  ;; (when c
-  ;;   (let [i (seq (.getInterfaces c))
-  ;;         s (.getSuperclass c)]
-  ;;     (if s (cons s i) i)))
-  (throw (ex-info "TODO: port bases"  {})))
+  (when (class? c)
+    (parents c)))
 
 (defn supers
   "Returns the immediate and indirect superclasses and interfaces of c, if any"
@@ -7083,7 +6981,6 @@
       (let [c (first cs) bs (bases c)]
         (recur (into ret bs) (into (disj cs c) bs)))
       (not-empty ret))))
-
 
 (defn resultset-seq
   "Creates and returns a lazy sequence of structmaps corresponding to
@@ -7103,21 +7000,6 @@
     ;;                (cons (apply struct row-struct (row-values)) (lazy-seq (thisfn)))))]
     ;;   (rows))
   (throw (ex-info "TODO: port resultset-seq"  {})))
-
-(defn iterator-seq
-  "Returns a seq on a java.util.Iterator. Note that most collections
-  providing iterators implement Iterable and thus support seq directly.
-  Seqs cache values, thus iterator-seq should not be used on any
-  iterator that repeatedly returns the same mutable object."
-  [iter]
-  ;; (clojure.lang.RT/chunkIteratorSeq iter)
-  (throw (ex-info "TODO: port iterator-seq"  {})))
-
-(defn enumeration-seq
-  "Returns a seq on a java.util.Enumeration"
-  [e]
-  ;; (clojure.lang.EnumerationSeq/create e)
-  (throw (ex-info "TODO: port enumeration-seq"  {})))
 
 (defn format
   "Formats a string using std::format."
@@ -7248,13 +7130,6 @@ fails, attempts to require sym's namespace and retries."
 ;;   none were supplied"
 ;;   {})
 
-;; (add-doc-and-meta *warn-on-reflection*
-;;   "When set to true, the compiler will emit warnings when reflection is
-;;   needed to resolve Java method calls or field accesses.
-
-;;   Defaults to false."
-;;   {})
-
 ;; (add-doc-and-meta *compile-path*
 ;;   "Specifies the directory where 'compile' will write out .class
 ;;   files. This directory must be in the classpath for 'compile' to
@@ -7381,61 +7256,12 @@ fails, attempts to require sym's namespace and retries."
                           (map #(cons `fn %) fnspecs))]
      ~@body))
 
-(defn stream-reduce!
-  "Works like reduce but takes a java.util.stream.BaseStream as its source.
-  Honors 'reduced', is a terminal operation on the stream"
-  ([f #_java.util.stream.BaseStream s]
-  ;;  (clojure.core.protocols/iterator-reduce! (.iterator s) f)
-   (throw (ex-info "TODO: port stream-reduce!"  {})))
-  ([f init #_java.util.stream.BaseStream s]
-  ;;  (clojure.core.protocols/iterator-reduce! (.iterator s) f init)
-   (throw (ex-info "TODO: port stream-reduce!"  {}))))
-
-(defn stream-seq!
-  "Takes a java.util.stream.BaseStream instance s and returns a seq of its
-  contents. This is a terminal operation on the stream."
-  [#_java.util.stream.BaseStream stream]
-  ;; (iterator-seq (.iterator stream))
-  (throw (ex-info "TODO: port stream-seq!"  {})))
-
-(defn stream-transduce!
-  "Works like transduce but takes a java.util.stream.BaseStream as its source.
-  This is a terminal operation on the stream."
-  ([xform f #_java.util.stream.BaseStream stream]
-   (stream-transduce! xform f (f) stream))
-  ([xform f init #_java.util.stream.BaseStream stream]
-   (let [f (xform f)
-         ret (stream-reduce! f init stream)]
-     (f ret))))
-
-(defn stream-into!
-  "Returns a new coll consisting of coll with all of the items of the
-  stream conjoined. This is a terminal operation on the stream."
-  ([to #_java.util.stream.BaseStream stream]
-  ;;  (if (instance? clojure.lang.IEditableCollection to)
-  ;;    (with-meta (persistent! (stream-reduce! conj! (transient to) stream)) (meta to))
-  ;;    (stream-reduce! conj to stream))
-   (throw (ex-info "TODO: port stream-into!"  {})))
-  ([to xform #_java.util.stream.BaseStream stream]
-  ;;  (if (instance? clojure.lang.IEditableCollection to)
-  ;;    (with-meta (persistent! (stream-transduce! xform conj! (transient to) stream)) (meta to))
-  ;;    (stream-transduce! xform conj to stream))
-   (throw (ex-info "TODO: port stream-into!"  {}))))
-
-
 (defmacro ^:private when-class [class-name & body]
   ;; `(try
   ;;    (Class/forName ^String ~class-name)
   ;;    ~@body
   ;;    (catch ClassNotFoundException _#))
   (throw (ex-info "TODO: port when-class"  {})))
-
-;; (defprotocol Inst
-;;   (inst-ms* [inst]))
-
-;; (extend-protocol Inst
-;;   java.util.Date
-;;   (inst-ms* [inst] (.getTime ^java.util.Date inst)))
 
 (defn inst-ms
   "Return the number of milliseconds since January 1, 1970, 00:00:00 GMT"
@@ -7446,10 +7272,6 @@ fails, attempts to require sym's namespace and retries."
   "Return true if x satisfies Inst"
   [x]
   (cpp/jank.runtime.is_inst x))
-
-;; (extend-protocol clojure.core/Inst
-;;   java.time.Instant
-;;   (inst-ms* [inst] (.toEpochMilli ^java.time.Instant inst)))
 
 (defn uuid?
   "Return true if x is a java.util.UUID"
@@ -7590,33 +7412,6 @@ fails, attempts to require sym's namespace and retries."
   `(pcalls ~@(map #(list `fn [] %) exprs)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;; clojure version number ;;;;;;;;;;;;;;;;;;;;;;
-
-;; (let [^java.util.Properties
-;;       properties (with-open [version-stream (.getResourceAsStream
-;;                                              (clojure.lang.RT/baseLoader)
-;;                                              "clojure/version.properties")]
-;;                    (doto (new java.util.Properties)
-;;                      (.load version-stream)))
-;;       version-string (.getProperty properties "version")
-;;       [_ major minor incremental qualifier snapshot]
-;;       (re-matches
-;;        #"(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z0-9_]+))?(?:-(SNAPSHOT))?"
-;;        version-string)
-;;       clojure-version {:major       (Integer/valueOf ^String major)
-;;                        :minor       (Integer/valueOf ^String minor)
-;;                        :incremental (Integer/valueOf ^String incremental)
-;;                        :qualifier   (if (= qualifier "SNAPSHOT") nil qualifier)}]
-;;   (def ^:dynamic *clojure-version*
-;;     (if (.contains version-string "SNAPSHOT")
-;;       (clojure.lang.RT/assoc clojure-version :interim true)
-;;       clojure-version)))
-
-;; (add-doc-and-meta *clojure-version*
-;;   "The version info for Clojure core, as a map containing :major :minor
-;;   :incremental and :qualifier keys. Feature releases may increment
-;;   :minor and/or :major, bugfix releases will increment :incremental.
-;;   Possible values of :qualifier include \"GA\", \"SNAPSHOT\", \"RC-x\" \"BETA-x\""
-;;   {:added "1.0"})
 
 (defn clojure-version
   "Returns clojure version as a printable string."

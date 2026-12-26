@@ -33,7 +33,10 @@ namespace jank::runtime
 
   jtl::immutable_string type(object_ref const o)
   {
-    return object_type_str(o.get_type());
+    jtl::string_builder sb;
+    sb("jank.runtime.obj.");
+    sb(object_type_str(o.get_type()));
+    return sb.release();
   }
 
   bool is_nil(object_ref const o)
