@@ -44,10 +44,11 @@ namespace jank::util
                 [resp-or-resps])]
     (map #(response-for req %) resps)))
 
-(defn listen [port]
-  (if port
-    (cpp/box (cpp/new jank.nrepl.server.native_server port))
-    (cpp/box (cpp/new jank.nrepl.server.native_server))))
+(defn listen [opts]
+  (let [port (:port opts)]
+    (if port
+      (cpp/box (cpp/new jank.nrepl.server.native_server port))
+      (cpp/box (cpp/new jank.nrepl.server.native_server)))))
 
 (defn accept [^(:* jank.nrepl.server.native_server) server]
   (cpp/box (.accept server)))
@@ -127,11 +128,11 @@ namespace jank::util
 
 (defn -main [& args]
   (let [flags (args->map args)]
-    (when (flags :verbose)
+    (when (:verbose flags)
       (reset! *verbose true))
     (let [[err server*]
           (try
-            [nil (listen (flags :port))]
+            [nil (listen flags)]
             (catch cpp/std.exception e
               (let [port (.-repl_port #cpp jank.util.cli.opts)]
                 [(ex-info (str "Error binding server address: " port)
