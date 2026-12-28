@@ -3,6 +3,6 @@
            (let* [r (if true
                       a
                       [2])]
-             (if (= "persistent_vector" (type r))
+             (if (= 'jank.runtime.obj.persistent_vector (type r))
                :success)))]
   (f))

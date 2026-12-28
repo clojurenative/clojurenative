@@ -3526,23 +3526,27 @@ namespace jank::analyze
     auto const count(l->count());
     if(count < 3)
     {
-      return error::analyze_invalid_let("The `set!` form is missing a target and value.",
+      return error::analyze_invalid_let("This `set!` form is missing a target and value.",
                                         object_source(l),
                                         latest_expansion(macro_expansions));
     }
     if(count > 3)
     {
-      return error::analyze_invalid_let("The `set!` form received too many arguments.",
+      return error::analyze_invalid_let("This `set!` form received too many arguments.",
                                         object_source(l->next().next().next().first()),
                                         latest_expansion(macro_expansions));
     }
 
+    auto const switch_to_eq{ [&] {
+      static auto const eq_sym{ make_box<obj::symbol>("cpp", "=") };
+      auto const eq_form(runtime::cons(eq_sym, runtime::rest(l)));
+      return analyze(eq_form, current_frame, position, fn_ctx, needs_box);
+    } };
+
     auto const target_obj{ l->next().first() };
     if(target_obj.get_type() != object_type::symbol)
     {
-      return error::analyze_invalid_let("The `set!` target must be a symbol.",
-                                        object_source(target_obj),
-                                        latest_expansion(macro_expansions));
+      return switch_to_eq();
     }
 
     auto const target_sym{ expect_object<obj::symbol>(target_obj) };
@@ -3551,12 +3555,7 @@ namespace jank::analyze
     auto const found_local{ current_frame->find_local_or_capture(target_sym) };
     if(found_local.is_some())
     {
-      return error::analyze_invalid_let(
-        util::format(
-          "The local `{}` cannot be assigned with `set!`. Use `cpp/=` to mutate locals instead.",
-          target_sym->to_string()),
-        object_source(target_sym),
-        latest_expansion(macro_expansions));
+      return switch_to_eq();
     }
 
     auto const qualified_sym{ __rt_ctx->qualify_symbol(target_sym) };
