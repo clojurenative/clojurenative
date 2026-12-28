@@ -1279,11 +1279,6 @@ extern "C"
     guard_void([&]() { __rt_ctx->module_loader.add_load_fn(module, fn); });
   }
 
-  void jank_module_set_loaded(char const * const module)
-  {
-    guard_void([&]() { runtime::__rt_ctx->module_loader.set_is_loaded(module); });
-  }
-
   void jank_init_base()
   {
     guard_void([&]() {
@@ -1327,38 +1322,29 @@ extern "C"
   {
     return guard(
       [&]() -> int {
-        int ret{};
+        jank_init_base();
 
-        cpptrace::try_catch(
-          [&] {
-            jank_init_base();
+        if(init_default_ctx)
+        {
+          runtime::__rt_ctx = new(UseGC) runtime::context{};
+        }
 
-            if(init_default_ctx)
-            {
-              runtime::__rt_ctx = new(UseGC) runtime::context{};
-            }
-
-            ret = fn(argc, argv);
-          },
-          [&](std::exception const &e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::runtime::object_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::error_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&]() {
-            ret = 1;
-            jank::util::print_current_exception();
-          });
-
-        return ret;
+        return fn(argc, argv);
       },
       1);
+  }
+
+  void jank_init_static_embedded(jank_bool const init_default_ctx)
+  {
+    guard_void([&]() {
+      if(init_default_ctx)
+      {
+        jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
+      }
+    });
+  }
+
+  void jank_shutdown_static_embedded()
+  {
   }
 }

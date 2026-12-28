@@ -76,45 +76,110 @@ extern "C"
    * clear or free the error. If the error is NULL, nothing happens. */
   void jank_error_report(jank_error const *e);
 
-  /***** PRE-INITIALIZATION CONFIGURATION *****/
+  /***** PRE-INITIALIZATION CONFIGURATION *****
+   *
+   * Sets jank's resource dir, ignoring the configured value. This is helpful when embedding
+   * jank into an existing application, since jank may not be able to find its own resource
+   * directory from the current process. */
   void jank_override_resource_dir(char const * const jank_resource_dir);
+  /* Configures whether or not jank eagerly compiles all functions. By default, jank is
+   * not eager, which means that function JIT compilation is deferred until the first time
+   * a function is called. This optimistically can drastically improve compile times, and
+   * startup times, at the cost of jitteriness later if/when the functions are called for
+   * the first time. */
   void jank_set_eagerness(bool const eager);
+  /* Adds an include path to Clang's search list. After specifying this, any header within
+   * that path can be included by its relative name. */
   void jank_add_include_path(char const * const path);
 
-  /***** INITIALIZATION *****/
-  int jank_init_static(int const argc,
-                       char const ** const argv,
-                       jank_bool const init_default_ctx,
-                       int (*fn)(int const, char const ** const));
+  /***** INITIALIZATION *****
+   *
+   * jank has two different runtime modes: dynamic and static.
+   *
+   * In the dynamic runtime mode, we have access to the Clang/LLVM JIT runtime and we can
+   * JIT compile any code. This is much heavier, in terms of binary size and dependencies, but
+   * it's the most powerful. It's equivalent to having the full JVM for your Clojure program.
+   *
+   * In the static runtime mode, Clang/LLVM are not linked in and jank cannot JIT compile
+   * anything. This ends up being lighter and faster. It's equivalent to a GraalVM native image.
+   *
+   * When you initialize jank, you need to choose which of these runtimes you're expecting to
+   * use. If you have all of the C++ code you need, with no need to JIT compile more, go for
+   * the static runtime. In fact, use the static runtime if ever you can. However, if you need
+   * to JIT compile anything, you'll need the dynamic runtime. */
+
+  /* Initializes jank with a dynamic runtime. The function provided is expected to run for
+   * the lifetime of the program. If you need to return execution back to some other event
+   * loop, use `jank_init_dynamic_embedded` instead.
+   *
+   * `pch_data` can be nullptr, with `pch_size` being zero, if you want jank to use its
+   * default PCH. */
   int jank_init_dynamic(int const argc,
                         char const ** const argv,
                         jank_bool const init_default_ctx,
                         char const * const pch_data,
                         jank_usize pch_size,
                         int (*fn)(int const, char const ** const));
-  int jank_init_dynamic_embedded(jank_bool const init_default_ctx,
-                                 char const * const pch_data,
-                                 jank_usize pch_size);
+  /* Initializes jank with a static runtime. The function provided is expected to run for
+   * the lifetime of the program. If you need to return execution back to some other event
+   * loop, use `jank_init_static_embedded` instead. */
+  int jank_init_static(int const argc,
+                       char const ** const argv,
+                       jank_bool const init_default_ctx,
+                       int (*fn)(int const, char const ** const));
+
+  /* Initializes jank with a dynamic runtime. Must be paired with a call to
+   * `jank_shutdown_dynamic_embedded` to tear down jank/Clang/LLVM when you're done. */
+  void jank_init_dynamic_embedded(jank_bool const init_default_ctx,
+                                  char const * const pch_data,
+                                  jank_usize pch_size);
+  /* Tears down jank/Clang/LLVM. After calling this, jank is no longer initialized. */
   void jank_shutdown_dynamic_embedded();
+
+  /* Initializes jank with a dynamic runtime. Must be paired with a call to
+   * `jank_shutdown_static_embedded` to tear down jank when you're done. */
+  void jank_init_static_embedded(jank_bool const init_default_ctx);
+  /* Tears down jank. After calling this, jank is no longer initialized. */
+  void jank_shutdown_static_embedded();
+
+  /* Initializes the core libraries baked into jank. This needs to be called after
+   * jank initialization and before any of your own code. */
   void jank_init_core_libs();
 
   /***** RUNTIME CONFIGURATION *****/
+
+  /* Registers an *unowned* resource. The data will not be copied and must remain alive for
+   * the lifetime of the jank runtime. */
   void jank_resource_register(char const *name, char const *data, jank_usize size);
+  /* Registers a jank module (namespace) which, upon requiring, will call the provided load
+   * function for initialization. This allow you to easily hook in custom namespaces which
+   * can be required from jank code, allowing you to do whatever you want in them. */
   void jank_module_register(char const *module, void (*fn)());
-  void jank_module_set_loaded(char const *module);
 
   /***** HEALTH *****/
+
+  /* Runs the jank health check, which outputs the full health report to stdout. Returns true
+   * when healthy. */
   bool jank_check_health();
 
   /***** EVALUATION *****/
+
+  /* Reads the specified jank source into its parse object form. The object specified by `s` must
+   * be a string. If any lexer or parser errors occur, the whole function call fails. */
   jank_object_ref jank_read_string(jank_object_ref s);
   jank_object_ref jank_read_string_c(char const * const s);
 
+  /* Evaluates the provided parsed object form. This requires a dynamic runtime. Returns the
+   * result of the evaluation. */
   jank_object_ref jank_eval(jank_object_ref o);
+  /* Reads and evaluates the file at the provided path. The path must be a string. Returns the
+   * value of the last expression. */
   jank_object_ref jank_eval_file(jank_object_ref path);
   jank_object_ref jank_eval_file_c(char const * const path);
 
   /***** MODULES *****/
+
+  /* TODO: jank_require */
   void jank_require_c(char const * const ns);
 
   jank_object_ref jank_ns_intern(jank_object_ref sym);

@@ -26,4 +26,17 @@ extern "C"
       [&]() -> int { throw jank::error::runtime_static_feature_disabled("jank_init_dynamic"); },
       1);
   }
+
+  void jank_init_dynamic_embedded(jank_bool const, char const * const, jank_usize)
+  {
+    guard_void(
+      [&]() { throw jank::error::runtime_static_feature_disabled("jank_init_dynamic_embedded"); });
+  }
+
+  void jank_shutdown_dynamic_embedded()
+  {
+    guard_void([&]() {
+      throw jank::error::runtime_static_feature_disabled("jank_shutdown_dynamic_embedded");
+    });
+  }
 }

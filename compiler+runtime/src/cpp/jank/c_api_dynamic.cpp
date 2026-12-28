@@ -42,53 +42,28 @@ extern "C"
     guard_void([&]() { jank::util::cli::opts.include_dirs.emplace_back(path); });
   }
 
-  int jank_init_dynamic_embedded(jank_bool const init_default_ctx,
-                                 char const * const pch_data,
-                                 jank_usize pch_size)
+  void jank_init_dynamic_embedded(jank_bool const init_default_ctx,
+                                  char const * const pch_data,
+                                  jank_usize pch_size)
   {
-    return guard(
-      [&]() -> int {
-        jank_init_base();
+    jank_init_base();
 
-        llvm::InitializeNativeTarget();
-        llvm::InitializeNativeTargetAsmParser();
-        llvm::InitializeNativeTargetAsmPrinter();
+    llvm::InitializeNativeTarget();
+    llvm::InitializeNativeTargetAsmParser();
+    llvm::InitializeNativeTargetAsmPrinter();
 
-        int ret{};
-
-        /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
-         * unable to catch some exceptions thrown by JIT-compiled frames. */
-        cpptrace::try_catch(
-          [&] {
-            if(pch_data)
-            {
-              jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
-            }
-            if(init_default_ctx)
-            {
-              jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
-            }
-          },
-          [&](std::exception const &e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::runtime::object_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::error_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&]() {
-            ret = 1;
-            jank::util::print_current_exception();
-          });
-
-        return ret;
-      },
-      1);
+    /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
+     * unable to catch some exceptions thrown by JIT-compiled frames. */
+    guard_void([&]() {
+      if(pch_data)
+      {
+        jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
+      }
+      if(init_default_ctx)
+      {
+        jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
+      }
+    });
   }
 
   void jank_shutdown_dynamic_embedded()
@@ -106,57 +81,34 @@ extern "C"
                         jank_usize const pch_size,
                         int (*fn)(int const, char const ** const))
   {
+    jank_init_base();
+
+    llvm::llvm_shutdown_obj const Y{};
+
+    llvm::InitializeNativeTarget();
+    llvm::InitializeNativeTargetAsmParser();
+    llvm::InitializeNativeTargetAsmPrinter();
+
+    /* This guard needs to come AFTER we initialize LLVM. If we have it before, we'll be
+     * unable to catch some exceptions thrown by JIT-compiled frames. */
     return guard(
       [&]() -> int {
-        jank_init_base();
+        if(pch_data)
+        {
+          jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
+        }
+        if(init_default_ctx)
+        {
+          jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
+        }
 
-        llvm::llvm_shutdown_obj const Y{};
-
-        llvm::InitializeNativeTarget();
-        llvm::InitializeNativeTargetAsmParser();
-        llvm::InitializeNativeTargetAsmPrinter();
-
-        int ret{};
-
-        /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
-         * unable to catch some exceptions thrown by JIT-compiled frames. */
-        cpptrace::try_catch(
-          [&] {
-            if(pch_data)
-            {
-              jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
-            }
-            if(init_default_ctx)
-            {
-              jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
-            }
-
-            ret = fn(argc, argv);
-          },
-          [&](std::exception const &e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::runtime::object_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&](jank::error_ref const e) {
-            ret = 1;
-            jank::util::print_exception(e);
-          },
-          [&]() {
-            ret = 1;
-            jank::util::print_current_exception();
-          });
-
-        return ret;
+        return fn(argc, argv);
       },
       1);
   }
 
   bool jank_check_health()
   {
-    return guard([&]() -> bool { return jank::environment::check_health(); }, bool{});
+    return guard([&]() -> bool { return jank::environment::check_health(); }, false);
   }
 }
