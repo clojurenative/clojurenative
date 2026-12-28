@@ -1916,8 +1916,9 @@ namespace jank::analyze
       }
 
       frame->locals[sym].emplace_back(sym, sym->name, none, current_frame);
-      frame->locals[sym].back().type = param_type;
-      param_symbols.emplace_back(sym, param_type);
+      auto const const_param_type{ cppinterop::get_type_with_const(param_type) };
+      frame->locals[sym].back().type = const_param_type;
+      param_symbols.emplace_back(sym, const_param_type);
     }
 
     /* We do this after building the symbols vector, since the & symbol isn't a param
@@ -2508,6 +2509,10 @@ namespace jank::analyze
                                                            value_expr);
         }
       }
+      else
+      {
+        expr_type = cppinterop::get_type_with_const(expr_type);
+      }
 
       auto const &binding{ ret->frame->locals[sym].emplace_back(
         local_binding{ sym,
@@ -2659,7 +2664,7 @@ namespace jank::analyze
       auto &binding(ret->frame->locals.find(sym)->second.back());
       binding.value_expr = some(fexpr);
       binding.needs_box = fexpr->needs_box;
-      binding.type = expr_type;
+      binding.type = cppinterop::get_type_with_const(expr_type);
       ret->pairs.emplace_back(&binding, fexpr);
     }
 
@@ -3159,7 +3164,7 @@ namespace jank::analyze
                                                   latest_expansion(macro_expansions))
                   ->add_usage(read::parse::reparse_nth(item, 1));
               }
-              catch_type = catch_type_res.expect_ok();
+              catch_type = cppinterop::get_type_with_const(catch_type_res.expect_ok());
 
               if(cppinterop::is_void(cppinterop::get_non_reference_type(catch_type)))
               {
