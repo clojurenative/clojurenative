@@ -4061,8 +4061,9 @@
 
 (defn- protocol-dispatch-value
   [x]
-  (when-not (nil? x)
-    (type x)))
+  (when (some? x)
+    (or (:jank/protocol-dispatch (meta x))
+        (cpp/jank.runtime.type x))))
 
 (defn- protocol-type-dispatch-value
   [type]
@@ -4085,6 +4086,14 @@
         sigs (if doc (next sigs) sigs)
         attr-map (if (map? (first sigs)) (first sigs) {})
         sigs (if (map? (first sigs)) (next sigs) sigs)
+        option-result (loop [remaining sigs
+                             options attr-map]
+                        (if (keyword? (first remaining))
+                          (recur (next (next remaining))
+                                 (assoc options (first remaining) (second remaining)))
+                          [options remaining]))
+        attr-map (first option-result)
+        sigs (second option-result)
         method-sigs (map (fn [sig]
                            (let [mname (first sig)
                                  mtail (rest sig)
@@ -4129,8 +4138,8 @@
          (every? (fn [method-sym]
                    (let [method-var (cpp/jank.runtime.find_var method-sym)]
                      (and method-var
-                          (cpp/jank.runtime.get_method
-                            (deref method-var)
+                          (contains?
+                            (cpp/jank.runtime.methods (deref method-var))
                             dispatch-value))))
                  methods))))
 
@@ -4144,8 +4153,8 @@
          (every? (fn [method-sym]
                    (let [method-var (cpp/jank.runtime.find_var method-sym)]
                      (and method-var
-                          (cpp/jank.runtime.get_method
-                            (deref method-var)
+                          (contains?
+                            (cpp/jank.runtime.methods (deref method-var))
                             dispatch-value))))
                  methods))))
 
@@ -5183,7 +5192,8 @@
 (defn- runtime-class-of
   [x]
   (when-not (nil? x)
-    (type x)))
+    (or (:jank/type (meta x))
+        (type x))))
 
 (defn instance?
   "Evaluates x and tests if it is an instance of the class
