@@ -1916,9 +1916,8 @@ namespace jank::analyze
       }
 
       frame->locals[sym].emplace_back(sym, sym->name, none, current_frame);
-      auto const const_param_type{ cppinterop::get_type_with_const(param_type) };
-      frame->locals[sym].back().type = const_param_type;
-      param_symbols.emplace_back(sym, const_param_type);
+      frame->locals[sym].back().type = param_type;
+      param_symbols.emplace_back(sym, param_type);
     }
 
     /* We do this after building the symbols vector, since the & symbol isn't a param
@@ -2508,10 +2507,6 @@ namespace jank::analyze
                                                            conversion_policy::into_object,
                                                            value_expr);
         }
-      }
-      else
-      {
-        expr_type = cppinterop::get_type_with_const(expr_type);
       }
 
       auto const &binding{ ret->frame->locals[sym].emplace_back(
@@ -3560,7 +3555,10 @@ namespace jank::analyze
     auto const found_local{ current_frame->find_local_or_capture(target_sym) };
     if(found_local.is_some())
     {
-      return switch_to_eq();
+      return error::analyze_invalid_let(
+        "This `set!` form cannot target a local binding.",
+        object_source(target_sym),
+        latest_expansion(macro_expansions));
     }
 
     auto const qualified_sym{ __rt_ctx->qualify_symbol(target_sym) };
