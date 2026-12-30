@@ -411,13 +411,13 @@ namespace jank::runtime
   struct object : gc
   {
     object() = delete;
-    object(object const &) noexcept;
-    object(object &&) noexcept;
+    object(object const &) noexcept = default;
+    object(object &&) noexcept = default;
     object(object_type, object_behavior) noexcept;
     virtual ~object() = default;
 
-    object &operator=(object const &) noexcept;
-    object &operator=(object &&) noexcept;
+    object &operator=(object const &) noexcept = default;
+    object &operator=(object &&) noexcept = default;
 
     /* object_like */
     virtual bool equal(object const &) const;

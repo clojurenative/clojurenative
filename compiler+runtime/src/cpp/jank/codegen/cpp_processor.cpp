@@ -1144,8 +1144,7 @@ namespace jank::codegen
     b.next_instruction();
 
     util::format_to(b.body_buffer,
-                    "switch(jank_shift_mask_case_integer(static_cast<jank::runtime::object*>({}."
-                    "erase().raw()), {}, {})) {\n",
+                    "switch(_jank_shift_mask_case_integer({}, {}, {})) {\n",
                     inst->value,
                     inst->shift,
                     inst->mask);
@@ -2051,15 +2050,14 @@ namespace jank::codegen
           auto const munged{ munge(param.name->name) };
           auto const type_name{ get_qualified_type_name(
             analyze::cppinterop::get_canonical_type(param.type)) };
-          util::format_to(
-            b.body_buffer,
-            "auto {}{ "
-            "static_cast<{}>(_jank_unbox_with_source(\"{}\", {}.erase(), \"{}\")) };\n",
-            munged,
-            type_name,
-            type_name,
-            param_names[param_index],
-            util::escape(param.name->get_meta().to_code_string()));
+          util::format_to(b.body_buffer,
+                          "auto {}{ "
+                          "static_cast<{}>(_jank_unbox_with_source(\"{}\", {}, \"{}\")) };\n",
+                          munged,
+                          type_name,
+                          type_name,
+                          param_names[param_index],
+                          util::escape(param.name->get_meta().to_code_string()));
         }
         /* Any other non-object_ref uses trait conversion. */
         else if(!is_untyped_object(param.type))
@@ -2158,7 +2156,7 @@ namespace jank::codegen
        * and will increase it every time we define a new symbol. When we JIT reload
        * the same namespace again, we will define new symbols.
        *
-       * This IR codegen for calling `_jank_ns_set_symbol_counter`, is to set the counter
+       * This IR codegen for calling `jank_ns_set_symbol_counter`, is to set the counter
        * on an initial load.
        */
       auto const current_ns{ __rt_ctx->current_ns() };

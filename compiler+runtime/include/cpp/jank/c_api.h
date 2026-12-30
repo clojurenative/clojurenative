@@ -462,7 +462,6 @@ extern "C"
   char const *jank_to_code_string(jank_object_ref o);
   jank_i64 jank_to_integer(jank_object_ref o);
   jank_f64 jank_to_real(jank_object_ref o);
-  jank_i64 jank_shift_mask_case_integer(jank_object_ref o, jank_i64 shift, jank_i64 mask);
 
   /***** SEQUENCES *****/
   jank_object_ref jank_first(jank_object_ref o);

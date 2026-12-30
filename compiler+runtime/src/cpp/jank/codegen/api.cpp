@@ -499,6 +499,42 @@ void *_jank_unbox_with_source(char const * const type,
   return unbox(type, box, jank::runtime::__rt_ctx->read_string(source));
 }
 
+static jank::i64 to_case_integer_or_hash(jank::runtime::object_ref const o)
+{
+  if(is_integer(o))
+  {
+    auto const integer{ to_i64(o) };
+    return integer >= std::numeric_limits<jank::i32>::min()
+        && integer <= std::numeric_limits<jank::i32>::max()
+      ? integer
+      : jank::hash::integer(integer);
+  }
+
+  if(is_big_integer(o))
+  {
+    auto const big_integer{ to_big_integer(o) };
+    if(big_integer->data >= std::numeric_limits<jank::i32>::min()
+       && big_integer->data <= std::numeric_limits<jank::i32>::max())
+    {
+      return big_integer->to_integer();
+    }
+  }
+
+  return to_hash(o);
+}
+
+jank::i64 _jank_shift_mask_case_integer(jank::runtime::object_ref const o,
+                                        jank::i64 const shift,
+                                        jank::i64 const mask)
+{
+  auto integer{ to_case_integer_or_hash(o) };
+  if(mask != 0)
+  {
+    integer = (integer >> shift) & mask;
+  }
+  return integer;
+}
+
 jank::runtime::object_ref _jank_ns_intern(char const * const ns)
 {
   return jank::runtime::__rt_ctx->intern_ns(ns);

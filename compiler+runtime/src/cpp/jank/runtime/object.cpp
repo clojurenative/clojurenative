@@ -8,40 +8,10 @@
 
 namespace jank::runtime
 {
-  object::object(object const &rhs) noexcept
-    : type{ rhs.type }
-  {
-  }
-
-  object::object(object &&rhs) noexcept
-    : type{ rhs.type }
-  {
-  }
-
   object::object(object_type const type, object_behavior const behaviors) noexcept
     : type{ type }
     , behaviors{ behaviors }
   {
-  }
-
-  object &object::operator=(object const &rhs) noexcept
-  {
-    if(this == &rhs)
-    {
-      return *this;
-    }
-    type = rhs.type;
-    return *this;
-  }
-
-  object &object::operator=(object &&rhs) noexcept
-  {
-    if(this == &rhs)
-    {
-      return *this;
-    }
-    type = rhs.type;
-    return *this;
   }
 
   bool object::equal(object const &o) const

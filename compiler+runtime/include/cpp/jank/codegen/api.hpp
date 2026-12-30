@@ -79,6 +79,9 @@ void *_jank_unbox_with_source(char const *type,
 void *
 _jank_unbox_with_source(char const *type, jank::runtime::object_ref const box, char const *source);
 
+jank::i64
+_jank_shift_mask_case_integer(jank::runtime::object_ref o, jank::i64 shift, jank::i64 mask);
+
 jank::runtime::object_ref _jank_ns_intern(char const *ns);
 void _jank_ns_set_symbol_counter(char const *ns, jank::u64 const count);
 
