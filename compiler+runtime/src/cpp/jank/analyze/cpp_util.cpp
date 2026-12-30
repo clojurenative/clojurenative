@@ -1075,9 +1075,8 @@ namespace jank::analyze::cpp_util
 
   jtl::ptr<void> mutable_type(jtl::ptr<void> const type)
   {
-    auto const non_cv_type{
-      cppinterop::get_type_without_cv(cppinterop::get_non_reference_type(type))
-    };
+    auto const non_cv_type{ cppinterop::get_type_without_cv(
+      cppinterop::get_non_reference_type(type)) };
 
     if(is_untyped_object(non_cv_type))
     {

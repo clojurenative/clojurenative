@@ -1445,10 +1445,29 @@ namespace jank::read::parse
     }
 
     static native_set<jtl::immutable_string> const specials{
-      "def",     "fn*",       "recur",   "do",         "let*",     "letfn*",
-      "loop*",   "set!",      "if",      "quote",      "var",      "throw",    "try",
-      "case*",   "cpp/raw",   "cpp/dsl", "cpp/value",  "cpp/cast", "cpp/unsafe-cast",
-      "cpp/box", "cpp/unbox", "cpp/new", "cpp/delete",
+      "def",
+      "fn*",
+      "recur",
+      "do",
+      "let*",
+      "letfn*",
+      "loop*",
+      "set!",
+      "if",
+      "quote",
+      "var",
+      "throw",
+      "try",
+      "case*",
+      "cpp/raw",
+      "cpp/dsl",
+      "cpp/value",
+      "cpp/cast",
+      "cpp/unsafe-cast",
+      "cpp/box",
+      "cpp/unbox",
+      "cpp/new",
+      "cpp/delete",
     };
 
     auto const found_special(specials.find(sym->name));

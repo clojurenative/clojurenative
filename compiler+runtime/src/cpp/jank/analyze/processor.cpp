@@ -3555,10 +3555,9 @@ namespace jank::analyze
     auto const found_local{ current_frame->find_local_or_capture(target_sym) };
     if(found_local.is_some())
     {
-      return error::analyze_invalid_let(
-        "This `set!` form cannot target a local binding.",
-        object_source(target_sym),
-        latest_expansion(macro_expansions));
+      return error::analyze_invalid_let("This `set!` form cannot target a local binding.",
+                                        object_source(target_sym),
+                                        latest_expansion(macro_expansions));
     }
 
     auto const qualified_sym{ __rt_ctx->qualify_symbol(target_sym) };
