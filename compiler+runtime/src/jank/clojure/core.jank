@@ -4080,9 +4080,16 @@
                   {:method method
                    :dispatch-value (protocol-dispatch-value x)})))
 
+(defn- protocol-data
+  [protocol]
+  (if (var? protocol)
+    (deref protocol)
+    protocol))
+
 (defmacro defprotocol
   [name & sigs]
-  (let [doc (if (string? (first sigs)) (first sigs) nil)
+  (let [protocol-name name
+        doc (if (string? (first sigs)) (first sigs) nil)
         sigs (if doc (next sigs) sigs)
         attr-map (if (map? (first sigs)) (first sigs) {})
         sigs (if (map? (first sigs)) (next sigs) sigs)
@@ -4110,23 +4117,36 @@
                                    method-sigs)
                        :methods (into [] (map (fn [{:keys [name]}]
                                                 (symbol *ns* name))
-                                              method-sigs))}
+                                              method-sigs))
+                       :extend-via-metadata (get attr-map :extend-via-metadata false)}
         protocol-meta (if doc (assoc attr-map :doc doc) attr-map)
         method-defs (map (fn [{:keys [name doc arglists]}]
-                           (let [mmeta (cond-> {:arglists (list 'quote arglists)}
-                                         doc (assoc :doc doc))]
+                           (let [mmeta (cond-> {:arglists (list 'quote arglists)
+                                                :extend-via-metadata (get attr-map :extend-via-metadata false)}
+                                         doc (assoc :doc doc))
+                                 method-sym (symbol *ns* name)]
                              `(do
                                 (defmulti ~(with-meta name mmeta)
-                                  (fn [x# & _#] (protocol-dispatch-value x#))
+                                  (fn [x# & _#]
+                                    (let [dispatch-value# (protocol-dispatch-value x#)
+                                          metadata-fn# (get (meta x#) '~method-sym)]
+                                      (if (and ~(get attr-map :extend-via-metadata false)
+                                               metadata-fn#)
+                                        protocol-default-dispatch
+                                        dispatch-value#)))
                                   :default protocol-default-dispatch)
                                 (defmethod ~name protocol-default-dispatch
-                                  [x# & _#]
-                                  (throw-missing-protocol-method '~name x#)))))
+                                  [x# & args#]
+                                  (if (and ~(get attr-map :extend-via-metadata false)
+                                           (get (meta x#) '~method-sym))
+                                    (apply (get (meta x#) '~method-sym) x# args#)
+                                    (throw-missing-protocol-method '~name x#))))))
                          method-sigs)]
     `(do
-       (def ~(with-meta name protocol-meta) '~protocol-data)
+       (def ~(with-meta name protocol-meta)
+         (assoc '~protocol-data :external-types (atom #{})))
        ~@method-defs
-       (var ~name))))
+         (var ~name))))
 
 (defn satisfies?
   "Returns true if x provides all methods of protocol."
@@ -4136,11 +4156,14 @@
         methods (:methods p)]
     (and (map? p)
          (every? (fn [method-sym]
-                   (let [method-var (cpp/jank.runtime.find_var method-sym)]
-                     (and method-var
-                          (contains?
-                            (cpp/jank.runtime.methods (deref method-var))
-                            dispatch-value))))
+                   (let [method-var (cpp/jank.runtime.find_var method-sym)
+                         metadata-fn (and (:extend-via-metadata p)
+                                          (get (meta x) method-sym))]
+                     (or metadata-fn
+                         (and method-var
+                              (contains?
+                                (cpp/jank.runtime.methods (deref method-var))
+                                dispatch-value)))))
                  methods))))
 
 (defn extends?
@@ -4190,9 +4213,15 @@
                                       ~args
                                       ~@body)))
                                ms))
-                        entries)]
+                        entries)
+        registrations (map (fn [[protocol _ms]]
+                             `(swap! (:external-types (protocol-data ~protocol))
+                                     conj
+                                     ~dispatch-value))
+                           entries)]
     `(do
        ~@methods
+       ~@registrations
        nil)))
 
 (defmacro extend-protocol
@@ -4229,10 +4258,16 @@
                                     ~args
                                     ~@body)))
                              methods))
-                      entries)]
+                      entries)
+        registrations (map (fn [[atype _methods]]
+                             `(swap! (:external-types (protocol-data ~protocol))
+                                     conj
+                                     (protocol-type-dispatch-value ~atype)))
+                           entries)]
     `(do
        ~protocol
        ~@forms
+       ~@registrations
        nil)))
 
 ;; Multimethods.
