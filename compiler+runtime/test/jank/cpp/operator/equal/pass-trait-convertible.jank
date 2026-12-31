@@ -25,11 +25,11 @@
             };
           }")
 
-(defn set! [n]
+(defn mutate! [n]
   (cpp/= (.-f cpp/jank.cpp.operator_.equal.pass_trait_convertible.b) n)
   nil)
 
 (let* []
-  (set! {:a 4747})
+  (mutate! {:a 4747})
   (if (= 4747 (-> cpp/jank.cpp.operator_.equal.pass_trait_convertible.b .-f .-a))
     :success))

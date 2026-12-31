@@ -1,0 +1,3 @@
+(let* [i {}]
+  (set! i {:a :b})
+  :success)

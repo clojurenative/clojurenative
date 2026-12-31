@@ -12,7 +12,7 @@
     clojure.core-test.any-qmark
     clojure.core-test.apply
     ; clojure.core-test.aset ; FIXME: error: Invalid reader conditional.
-    ; clojure.core-test.assert ; FIXME: error: The symbol `set!` could not be resolved.
+    clojure.core-test.assert
     clojure.core-test.assoc
     clojure.core-test.assoc-bang
     clojure.core-test.assoc-in
@@ -63,8 +63,10 @@
     clojure.core-test.defn
     ; clojure.core-test.defn-minus ; FIXME: privacy is added to, rather than a substitute for, the rest of the var's metadata
     clojure.core-test.denominator
+    clojure.core-test.deftype
     ; clojure.core-test.deref ; FIXME: "TODO: port sync"
     ; clojure.core-test.derive ; analyze/unresolved-symbol error: Unable to resolve symbol 'String'.
+    clojure.core-test.defprotocol
     ; clojure.core-test.descendants ; analyze/unresolved-symbol error: Unable to resolve symbol 'defprotocol'.
     clojure.core-test.destructure
     clojure.core-test.disj
@@ -88,6 +90,7 @@
     clojure.core-test.false-qmark
     clojure.core-test.ffirst
     ; clojure.core-test.filter ; TODO: port sequence
+    clojure.core-test.extend-protocol
     clojure.core-test.find
     clojure.core-test.first
     clojure.core-test.float
@@ -217,6 +220,7 @@
     ; clojure.core-test.reversible-qmark ; TODO: port reversible?, TODO: port object-array
     ; clojure.core-test.rseq ; TODO: port rseq
     clojure.core-test.run-bang
+    clojure.core-test.satisfies-qmark
     clojure.core-test.second
     clojure.core-test.select-keys
     clojure.core-test.seq

@@ -1,0 +1,5 @@
+(let* [f (fn* [i]
+           (set! i {:a :b})
+           :success)]
+  (f {})
+  :success)

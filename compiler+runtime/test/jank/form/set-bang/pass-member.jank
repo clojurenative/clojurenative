@@ -1,0 +1,11 @@
+(cpp/raw "namespace jank::form::set_bang::pass_member
+          {
+            struct foo
+            {
+              int a{ 4 };
+            };
+          }")
+(let* [f (cpp/jank.form.set_bang.pass_member.foo)]
+  (set! (.-a f) 5)
+  (when (= 5 (.-a f))
+    :success))
