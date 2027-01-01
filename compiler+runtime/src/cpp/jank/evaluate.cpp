@@ -730,6 +730,13 @@ namespace jank::evaluate
     return eval(wrap_expression(expr, "cpp_delete")).call();
   }
 
+  object_ref eval(expr::cpp_function_ref const expr)
+  {
+    /* TODO: How do we get source info here? Or can we detect this earlier? */
+    cpp_util::ensure_convertible(expr).expect_ok();
+    return eval(wrap_expression(expr, "cpp_function")).call();
+  }
+
   bool safe_eval(jtl::immutable_string const &code, read::source_position const &p)
   {
     static auto const var_1{ __rt_ctx->find_var("clojure.core", "*1") };
