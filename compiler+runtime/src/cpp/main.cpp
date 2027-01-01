@@ -204,99 +204,95 @@ int main(int const argc, char const **argv)
   using namespace jank;
   using namespace jank::runtime;
 
-  return jank_init_dynamic(
-    argc,
-    argv,
-    /*init_default_ctx=*/false,
-    nullptr,
-    0,
-    [](int const argc, char const **argv) {
-      auto const parse_result(util::cli::parse_opts(argc, argv));
-      if(parse_result.is_err())
-      {
-        return parse_result.expect_err();
-      }
+  auto const init_ctx{ jank_init_context_create() };
+  init_ctx->initalize_default_runtime_context = false;
+  return jank_init_dynamic_bounded(argc, argv, init_ctx, [](int const argc, char const **argv) {
+    auto const parse_result(util::cli::parse_opts(argc, argv));
+    if(parse_result.is_err())
+    {
+      return parse_result.expect_err();
+    }
 
-      if(jank::util::cli::opts.gc_incremental)
-      {
-        GC_enable_incremental();
-      }
+    if(jank::util::cli::opts.gc_incremental)
+    {
+      GC_enable_incremental();
+    }
 
-      profile::configure();
-      profile::timer const timer{ "main" };
+    profile::configure();
+    profile::timer const timer{ "main" };
 
-      if(util::cli::opts.command == util::cli::command::check_health)
+    if(util::cli::opts.command == util::cli::command::check_health)
+    {
+      return jank::environment::check_health() ? 0 : 1;
+    }
+    else if(util::cli::opts.command == util::cli::command::print_binary_version)
+    {
+      util::println("{}", util::binary_version());
+      return 0;
+    }
+    else if(util::cli::opts.command == util::cli::command::print_cflags)
+    {
+      auto const compiler_args_res{ aot::build_compiler_args() };
+      auto const &compiler_args{ compiler_args_res.expect_ok() };
+      for(auto const arg : compiler_args)
       {
-        return jank::environment::check_health() ? 0 : 1;
+        util::print("{} ", arg);
       }
-      else if(util::cli::opts.command == util::cli::command::print_binary_version)
+      auto const linker_args_res{ aot::build_linker_args() };
+      auto const &linker_args{ linker_args_res.expect_ok() };
+      for(auto const arg : linker_args)
       {
-        util::println("{}", util::binary_version());
-        return 0;
+        util::print("{} ", arg);
       }
-      else if(util::cli::opts.command == util::cli::command::print_cflags)
-      {
-        auto const compiler_args_res{ aot::build_compiler_args() };
-        auto const &compiler_args{ compiler_args_res.expect_ok() };
-        for(auto const arg : compiler_args)
-        {
-          util::print("{} ", arg);
-        }
-        auto const linker_args_res{ aot::build_linker_args() };
-        auto const &linker_args{ linker_args_res.expect_ok() };
-        for(auto const arg : linker_args)
-        {
-          util::print("{} ", arg);
-        }
-        util::println("");
-        return 0;
-      }
+      util::println("");
+      return 0;
+    }
 
-      __rt_ctx = new(UseGC) runtime::context{};
+    __rt_ctx = new(UseGC) runtime::context{};
 
 #ifdef JANK_PHASE_2
-      jank_init_core_libs();
+    jank_init_core_libs();
 #endif
 
-      Cpp::EnableDebugOutput(false);
+    Cpp::EnableDebugOutput(false);
 
+    {
+      runtime::detail::native_transient_vector extra_args;
+      for(auto const &s : opts.extra_opts)
       {
-        runtime::detail::native_transient_vector extra_args;
-        for(auto const &s : opts.extra_opts)
-        {
-          extra_args.push_back(make_box<runtime::obj::persistent_string>(s));
-        }
-        __rt_ctx->intern_var("clojure.core", "*command-line-args*")
-          .expect_ok()
-          ->bind_root(make_box<obj::persistent_vector>(extra_args.persistent())->seq());
+        extra_args.push_back(make_box<runtime::obj::persistent_string>(s));
       }
+      __rt_ctx->intern_var("clojure.core", "*command-line-args*")
+        .expect_ok()
+        ->bind_root(make_box<obj::persistent_vector>(extra_args.persistent())->seq());
+    }
 
-      switch(jank::util::cli::opts.command)
-      {
-        case util::cli::command::run:
-          run();
-          break;
-        case util::cli::command::compile_module:
-          compile_module();
-          break;
-        case util::cli::command::repl:
-          jank::terminal_repl::repl();
-          break;
-        case util::cli::command::cpp_repl:
-          jank::terminal_repl::cpp_repl();
-          break;
-        case util::cli::command::run_main:
-          run_main();
-          break;
-        case util::cli::command::compile:
-          compile();
-          break;
-        case util::cli::command::check_health:
-        case util::cli::command::print_binary_version:
-        case util::cli::command::print_cflags:
-        case util::cli::command::help:
-          break;
-      }
-      return 0;
-    });
+    switch(jank::util::cli::opts.command)
+    {
+      case util::cli::command::run:
+        run();
+        break;
+      case util::cli::command::compile_module:
+        compile_module();
+        break;
+      case util::cli::command::repl:
+        jank::terminal_repl::repl();
+        break;
+      case util::cli::command::cpp_repl:
+        jank::terminal_repl::cpp_repl();
+        break;
+      case util::cli::command::run_main:
+        run_main();
+        break;
+      case util::cli::command::compile:
+        compile();
+        break;
+      case util::cli::command::check_health:
+      case util::cli::command::print_binary_version:
+      case util::cli::command::print_cflags:
+      case util::cli::command::help:
+        break;
+    }
+    return 0;
+  });
 }

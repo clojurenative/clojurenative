@@ -1144,8 +1144,7 @@ namespace jank::codegen
     b.next_instruction();
 
     util::format_to(b.body_buffer,
-                    "switch(jank_shift_mask_case_integer(static_cast<jank::runtime::object*>({}."
-                    "erase().raw()), {}, {})) {\n",
+                    "switch(_jank_shift_mask_case_integer({}, {}, {})) {\n",
                     inst->value,
                     inst->shift,
                     inst->mask);
@@ -1859,15 +1858,14 @@ namespace jank::codegen
     b.next_instruction();
     auto const type_name{ get_qualified_type_name(
       analyze::cppinterop::get_canonical_type(inst->expr->type)) };
-    util::format_to(
-      b.body_buffer,
-      "auto {}{ "
-      "static_cast<{}>(jank_unbox_with_source(\"{}\", {}.erase().raw(), {}.erase().raw())) };\n",
-      inst->name,
-      type_name,
-      type_name,
-      inst->value,
-      inst->meta);
+    util::format_to(b.body_buffer,
+                    "auto {}{ "
+                    "static_cast<{}>(_jank_unbox_with_source(\"{}\", {}, {})) };\n",
+                    inst->name,
+                    type_name,
+                    type_name,
+                    inst->value,
+                    inst->meta);
 
     return inst->name;
   }
@@ -2052,15 +2050,14 @@ namespace jank::codegen
           auto const munged{ munge(param.name->name) };
           auto const type_name{ get_qualified_type_name(
             analyze::cppinterop::get_canonical_type(param.type)) };
-          util::format_to(
-            b.body_buffer,
-            "auto {}{ "
-            "static_cast<{}>(jank_unbox_with_source_c(\"{}\", {}.erase().raw(), \"{}\")) };\n",
-            munged,
-            type_name,
-            type_name,
-            param_names[param_index],
-            util::escape(param.name->get_meta().to_code_string()));
+          util::format_to(b.body_buffer,
+                          "auto {}{ "
+                          "static_cast<{}>(_jank_unbox_with_source(\"{}\", {}, \"{}\")) };\n",
+                          munged,
+                          type_name,
+                          type_name,
+                          param_names[param_index],
+                          util::escape(param.name->get_meta().to_code_string()));
         }
         /* Any other non-object_ref uses trait conversion. */
         else if(!is_untyped_object(param.type))
@@ -2149,7 +2146,7 @@ namespace jank::codegen
 
       /* First thing we do when loading this module is to intern our ns. Everything else will
        * build on that. */
-      util::format_to(b.footer_buffer, "jank_ns_intern_c(\"{}\");", mod.name);
+      util::format_to(b.footer_buffer, "_jank_ns_intern(\"{}\");", mod.name);
 
       /* This dance is performed to keep symbol names unique across all the modules.
        * Considering LLVM JIT symbols to be global, we need to define them with
@@ -2164,7 +2161,7 @@ namespace jank::codegen
        */
       auto const current_ns{ __rt_ctx->current_ns() };
       util::format_to(b.footer_buffer,
-                      "jank_ns_set_symbol_counter(\"{}\", {});\n",
+                      "_jank_ns_set_symbol_counter(\"{}\", {});\n",
                       current_ns->name->get_name(),
                       current_ns->symbol_counter.load());
 
