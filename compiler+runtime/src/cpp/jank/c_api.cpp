@@ -1288,10 +1288,10 @@ extern "C"
     });
   }
 
-  int jank_init_static(int const argc,
-                       char const ** const argv,
-                       jank_init_context_t const * const init_ctx,
-                       int (*fn)(int const, char const ** const))
+  int jank_init_static_bounded(int const argc,
+                               char const ** const argv,
+                               jank_init_context_t const * const init_ctx,
+                               int (*fn)(int const, char const ** const))
   {
     auto const ret{ guard(
       [=]() -> int {
@@ -1314,7 +1314,7 @@ extern "C"
     return ret;
   }
 
-  void jank_init_static_embedded(jank_init_context_t const * const init_ctx)
+  void jank_init_static_unbounded(jank_init_context_t const * const init_ctx)
   {
     guard_void([=]() {
       if(init_ctx->initalize_default_runtime_context)
@@ -1324,7 +1324,7 @@ extern "C"
     });
   }
 
-  void jank_shutdown_static_embedded(jank_init_context_t const * const init_ctx)
+  void jank_shutdown_static_unbounded(jank_init_context_t const * const init_ctx)
   {
     if(init_ctx->report_errors_before_shutdown && jank_error_occurred())
     {

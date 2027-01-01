@@ -478,7 +478,7 @@ namespace jank::environment
     {
       util::println("{}", header("jank runtime", max_width));
       auto const init_ctx{ jank_init_context_create() };
-      auto const ret{ jank_init_dynamic(0, nullptr, init_ctx, [](int const, char const **) {
+      auto const ret{ jank_init_dynamic_bounded(0, nullptr, init_ctx, [](int const, char const **) {
         util::println("{}─ ✅{} jank runtime initialized", text_style::green, text_style::reset);
         util::println("{}", pch_location());
         util::println("{}", check_cpp_jit());

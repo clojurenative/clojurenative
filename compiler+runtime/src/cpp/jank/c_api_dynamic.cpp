@@ -47,7 +47,7 @@ extern "C"
     });
   }
 
-  void jank_init_dynamic_embedded(jank_init_context_t const * const init_ctx)
+  void jank_init_dynamic_unbounded(jank_init_context_t const * const init_ctx)
   {
     jank_init_base();
 
@@ -70,7 +70,7 @@ extern "C"
     });
   }
 
-  void jank_shutdown_dynamic_embedded(jank_init_context_t const * const init_ctx)
+  void jank_shutdown_dynamic_unbounded(jank_init_context_t const * const init_ctx)
   {
     guard_void([=]() {
       llvm::llvm_shutdown_obj const Y{};
@@ -82,10 +82,10 @@ extern "C"
     });
   }
 
-  int jank_init_dynamic(int const argc,
-                        char const ** const argv,
-                        jank_init_context_t const * const init_ctx,
-                        int (*fn)(int const, char const ** const))
+  int jank_init_dynamic_bounded(int const argc,
+                                char const ** const argv,
+                                jank_init_context_t const * const init_ctx,
+                                int (*fn)(int const, char const ** const))
   {
     jank_init_base();
 

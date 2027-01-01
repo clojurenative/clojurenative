@@ -27,7 +27,7 @@ try
   jank::util::cli::opts.debug = false;
 
   auto const init_ctx{ jank_init_context_create() };
-  return jank_init_dynamic(argc, argv, init_ctx, [](int const argc, char const **argv) {
+  return jank_init_dynamic_bounded(argc, argv, init_ctx, [](int const argc, char const **argv) {
     doctest::Context context;
     context.applyCommandLine(argc, argv);
     context.setOption("no-breaks", true);

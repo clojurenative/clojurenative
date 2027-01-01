@@ -206,7 +206,7 @@ int main(int const argc, char const **argv)
 
   auto const init_ctx{ jank_init_context_create() };
   init_ctx->initalize_default_runtime_context = false;
-  return jank_init_dynamic(argc, argv, init_ctx, [](int const argc, char const **argv) {
+  return jank_init_dynamic_bounded(argc, argv, init_ctx, [](int const argc, char const **argv) {
     auto const parse_result(util::cli::parse_opts(argc, argv));
     if(parse_result.is_err())
     {

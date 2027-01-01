@@ -92,7 +92,14 @@ extern "C"
    * When you initialize jank, you need to choose which of these runtimes you're expecting to
    * use. If you have all of the C++ code you need, with no need to JIT compile more, go for
    * the static runtime. In fact, use the static runtime if ever you can. However, if you need
-   * to JIT compile anything, you'll need the dynamic runtime. */
+   * to JIT compile anything, you'll need the dynamic runtime.
+   *
+   * Finally, initialization can either be done with a bounded or unbounded init function.
+   * Bounded init will initialize jank and run your provided callback and then shutdown jank
+   * when your callback returns or throws. Unbounded init requires you to initialize and shutdown
+   * yourself, but it means that your main thread can be off doing other things and jank doesn't
+   * need to manage the lifetime of your program. This is useful when embedding jank into a game
+   * engine or other existing framework. */
 
   typedef struct
   {
@@ -166,29 +173,29 @@ extern "C"
    *
    * `pch_data` can be nullptr, with `pch_size` being zero, if you want jank to use its
    * default PCH. */
-  int jank_init_dynamic(int const argc,
-                        char const ** const argv,
-                        jank_init_context_t const *init_ctx,
-                        int (*fn)(int const, char const ** const));
+  int jank_init_dynamic_bounded(int const argc,
+                                char const ** const argv,
+                                jank_init_context_t const *init_ctx,
+                                int (*fn)(int const, char const ** const));
   /* Initializes jank with a static runtime. The function provided is expected to run for
    * the lifetime of the program. If you need to return execution back to some other event
    * loop, use `jank_init_static_embedded` instead. */
-  int jank_init_static(int const argc,
-                       char const ** const argv,
-                       jank_init_context_t const *init_ctx,
-                       int (*fn)(int const, char const ** const));
+  int jank_init_static_bounded(int const argc,
+                               char const ** const argv,
+                               jank_init_context_t const *init_ctx,
+                               int (*fn)(int const, char const ** const));
 
   /* Initializes jank with a dynamic runtime. Must be paired with a call to
    * `jank_shutdown_dynamic_embedded` to tear down jank/Clang/LLVM when you're done. */
-  void jank_init_dynamic_embedded(jank_init_context_t const *init_ctx);
+  void jank_init_dynamic_unbounded(jank_init_context_t const *init_ctx);
   /* Tears down jank/Clang/LLVM. After calling this, jank is no longer initialized. */
-  void jank_shutdown_dynamic_embedded(jank_init_context_t const *init_ctx);
+  void jank_shutdown_dynamic_unbounded(jank_init_context_t const *init_ctx);
 
   /* Initializes jank with a dynamic runtime. Must be paired with a call to
    * `jank_shutdown_static_embedded` to tear down jank when you're done. */
-  void jank_init_static_embedded(jank_init_context_t const *init_ctx);
+  void jank_init_static_unbounded(jank_init_context_t const *init_ctx);
   /* Tears down jank. After calling this, jank is no longer initialized. */
-  void jank_shutdown_static_embedded(jank_init_context_t const *init_ctx);
+  void jank_shutdown_static_unbounded(jank_init_context_t const *init_ctx);
 
   /* Initializes the core libraries baked into jank. This needs to be called after
    * jank initialization and before any of your own code. */

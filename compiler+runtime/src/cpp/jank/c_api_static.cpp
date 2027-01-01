@@ -11,23 +11,23 @@ extern "C"
   {
   }
 
-  int jank_init_dynamic(int const,
-                        char const ** const,
-                        jank_init_context_t const *,
-                        int (*)(int const, char const ** const))
+  int jank_init_dynamic_bounded(int const,
+                                char const ** const,
+                                jank_init_context_t const *,
+                                int (*)(int const, char const ** const))
   {
     return guard(
       [&]() -> int { throw jank::error::runtime_static_feature_disabled("jank_init_dynamic"); },
       1);
   }
 
-  void jank_init_dynamic_embedded(jank_init_context_t const *)
+  void jank_init_dynamic_unbounded(jank_init_context_t const *)
   {
     guard_void(
       [&]() { throw jank::error::runtime_static_feature_disabled("jank_init_dynamic_embedded"); });
   }
 
-  void jank_shutdown_dynamic_embedded(jank_init_context_t const * const)
+  void jank_shutdown_dynamic_unbounded(jank_init_context_t const * const)
   {
     guard_void([&]() {
       throw jank::error::runtime_static_feature_disabled("jank_shutdown_dynamic_embedded");

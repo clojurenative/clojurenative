@@ -43,14 +43,14 @@ using jank_usize = unsigned long long;
 extern "C"
 {
   struct jank_init_context_t *jank_init_context_create();
-  int jank_init_dynamic(int const argc,
-                        char const ** const argv,
-                        struct jank_init_context_t const *init_ctx,
-                        int (*fn)(int const, char const ** const));
-  int jank_init_static(int const argc,
-                       char const ** const argv,
-                       struct jank_init_context_t const *init_ctx,
-                       int (*fn)(int const, char const ** const));
+  int jank_init_dynamic_bounded(int const argc,
+                                char const ** const argv,
+                                struct jank_init_context_t const *init_ctx,
+                                int (*fn)(int const, char const ** const));
+  int jank_init_static_bounded(int const argc,
+                               char const ** const argv,
+                               struct jank_init_context_t const *init_ctx,
+                               int (*fn)(int const, char const ** const));
   void jank_load_clojure_core();
 }
 void _jank_module_register(char const *module, void (*fn)());
@@ -123,7 +123,7 @@ int main(int argc, const char** argv)
     {
       sb(R"(
 
-  return jank_init_static(argc, argv, init_ctx, fn);
+  return jank_init_static_bounded(argc, argv, init_ctx, fn);
 }
   )");
     }
@@ -133,7 +133,7 @@ int main(int argc, const char** argv)
 
   init_ctx->pch_data = incremental_pch;
   init_ctx->pch_size = sizeof(incremental_pch);
-  return jank_init_dynamic(argc, argv, init_ctx, fn);
+  return jank_init_dynamic_bounded(argc, argv, init_ctx, fn);
 }
   )");
     }
