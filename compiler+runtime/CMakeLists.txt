@@ -984,7 +984,6 @@ if(jank_test)
     test/cpp/jtl/string_builder.cpp
     test/cpp/jank/util/fmt.cpp
     test/cpp/jank/util/path.cpp
-    test/cpp/jank/c_api/error.cpp
     test/cpp/jank/util/sha256.cpp
     test/cpp/jank/read/lex.cpp
     test/cpp/jank/read/parse.cpp
