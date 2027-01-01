@@ -40,19 +40,21 @@ using jank_object_ref = void*;
 using jank_bool = char;
 using jank_usize = unsigned long long;
 
-extern "C" int jank_init_dynamic(int const argc,
-                         char const ** const argv,
-                         jank_bool const init_default_ctx,
-                         char const * const pch_data,
-                         jank_usize pch_size,
-                         int (*fn)(int const, char const ** const));
-extern "C" int jank_init_static(int const argc,
-                         char const ** const argv,
-                         jank_bool const init_default_ctx,
-                         int (*fn)(int const, char const ** const));
-extern "C" void jank_load_clojure_core();
+extern "C"
+{
+  struct jank_init_context_t *jank_init_context_create();
+  int jank_init_dynamic(int const argc,
+                        char const ** const argv,
+                        struct jank_init_context_t const *init_ctx,
+                        int (*fn)(int const, char const ** const));
+  int jank_init_static(int const argc,
+                       char const ** const argv,
+                       struct jank_init_context_t const *init_ctx,
+                       int (*fn)(int const, char const ** const));
+  void jank_load_clojure_core();
+}
 void _jank_module_register(char const *module, void (*fn)());
-int _jank_run_main(char const *module, int argc, char const **argv);
+int _jank_run_main(char const *module, int argc, char const * const *argv);
 )");
 
     auto const namespaces{ __rt_ctx->all_ns() };
@@ -113,13 +115,15 @@ int main(int argc, const char** argv)
     util::format_to(sb, R"(return _jank_run_main("{}", argc, argv);)", module);
     sb(R"(
   } };
+
+  auto const init_ctx{ jank_init_context_create() };
   )");
 
     if(util::cli::opts.target_runtime == util::cli::compilation_runtime::static_)
     {
       sb(R"(
 
-  return jank_init_static(argc, argv, true, fn);
+  return jank_init_static(argc, argv, init_ctx, fn);
 }
   )");
     }
@@ -127,7 +131,9 @@ int main(int argc, const char** argv)
     {
       sb(R"(
 
-  return jank_init_dynamic(argc, argv, true, incremental_pch, sizeof(incremental_pch), fn);
+  init_ctx->pch_data = incremental_pch;
+  init_ctx->pch_size = sizeof(incremental_pch);
+  return jank_init_dynamic(argc, argv, init_ctx, fn);
 }
   )");
     }

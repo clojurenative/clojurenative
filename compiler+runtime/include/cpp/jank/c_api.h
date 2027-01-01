@@ -76,21 +76,7 @@ extern "C"
    * clear or free the error. If the error is NULL, nothing happens. */
   void jank_error_report(jank_error const *e);
 
-  /***** PRE-INITIALIZATION CONFIGURATION *****
-   *
-   * Sets jank's resource dir, ignoring the configured value. This is helpful when embedding
-   * jank into an existing application, since jank may not be able to find its own resource
-   * directory from the current process. */
-  void jank_override_resource_dir(char const * const jank_resource_dir);
-  /* Configures whether or not jank eagerly compiles all functions. By default, jank is
-   * not eager, which means that function JIT compilation is deferred until the first time
-   * a function is called. This optimistically can drastically improve compile times, and
-   * startup times, at the cost of jitteriness later if/when the functions are called for
-   * the first time. */
-  void jank_set_eagerness(bool const eager);
-  /* Adds an include path to Clang's search list. After specifying this, any header within
-   * that path can be included by its relative name. */
-  void jank_add_include_path(char const * const path);
+  /* TODO: Document and ensure thread-safety. */
 
   /***** INITIALIZATION *****
    *
@@ -108,6 +94,72 @@ extern "C"
    * the static runtime. In fact, use the static runtime if ever you can. However, if you need
    * to JIT compile anything, you'll need the dynamic runtime. */
 
+  typedef struct
+  {
+    /* jank's resource dir, ignoring the configured value. This is helpful when embedding
+     * jank into an existing application, since jank may not be able to find its own resource
+     * directory from the current process.
+     *
+     * Default: NULL.
+     * Only for dynamic runtime.
+     * Owned by you, not jank. Copied into the jank runtime during initialization. */
+    char const *resource_dir_override;
+
+    /* A pre-compiled header to load into the LLVM runtime.
+     *
+     * Default: NULL.
+     * Only for dynamic runtime.
+     * Owned by you, not jank. Must live for the lifetime of jank's runtime. */
+    char const *pch_data;
+    /* The size of the PCH data.
+     *
+     * Default: 0.
+     * Only for dynamic runtime. */
+    jank_usize pch_data_size;
+
+    /* Additional include dirs to add to the LLVM JIT runtime.
+     *
+     * Default: NULL.
+     * Only for dynamic runtime.
+     * Owned by you, not jank. Copied into the jank runtime during initialization. */
+    char const **include_dirs;
+    /* The size of the array of include dirs.
+     *
+     * Default: 0.
+     * Only for dynamic runtime. */
+    jank_usize include_dirs_size;
+
+    /* Whether to create a jank runtime context by default during initialization.
+     * Generally, you want this. Only if you need some reason to defer your initialization
+     * should this be false.
+     *
+     * Default: true. */
+    bool initalize_default_runtime_context;
+
+    /* Whether to eagerly compile functions. If this is false, JIT compiled functions won't be
+     * fully compiled until they're called. This is a big win if most functions aren't going to
+     * be called.
+     *
+     * Default: false.
+     * Only for dynamic runtime. */
+    bool eagerly_compile;
+
+    /* Whether to report the last jank error before shutting down the jank runtime. With the
+     * normal jank_init functions, this will happen before returning. With the embedded init
+     * functions, this will happen during the call to shutdown.
+     *
+     * Default: true. */
+    bool report_errors_before_shutdown;
+
+  } jank_init_context_t;
+
+  /* Initialized a jank init context, which is used to configure jank's runtime initialization.
+   * This is populated with defaults for you, so you can just provide it to your preferred init
+   * function if you have no further changes to make. */
+  jank_init_context_t *jank_init_context_create();
+  /* Cleans up the init context. This must not be done before shutting down the jank runtime. */
+  void jank_init_context_free(jank_init_context_t const *);
+
   /* Initializes jank with a dynamic runtime. The function provided is expected to run for
    * the lifetime of the program. If you need to return execution back to some other event
    * loop, use `jank_init_dynamic_embedded` instead.
@@ -116,31 +168,27 @@ extern "C"
    * default PCH. */
   int jank_init_dynamic(int const argc,
                         char const ** const argv,
-                        jank_bool const init_default_ctx,
-                        char const * const pch_data,
-                        jank_usize pch_size,
+                        jank_init_context_t const *init_ctx,
                         int (*fn)(int const, char const ** const));
   /* Initializes jank with a static runtime. The function provided is expected to run for
    * the lifetime of the program. If you need to return execution back to some other event
    * loop, use `jank_init_static_embedded` instead. */
   int jank_init_static(int const argc,
                        char const ** const argv,
-                       jank_bool const init_default_ctx,
+                       jank_init_context_t const *init_ctx,
                        int (*fn)(int const, char const ** const));
 
   /* Initializes jank with a dynamic runtime. Must be paired with a call to
    * `jank_shutdown_dynamic_embedded` to tear down jank/Clang/LLVM when you're done. */
-  void jank_init_dynamic_embedded(jank_bool const init_default_ctx,
-                                  char const * const pch_data,
-                                  jank_usize pch_size);
+  void jank_init_dynamic_embedded(jank_init_context_t const *init_ctx);
   /* Tears down jank/Clang/LLVM. After calling this, jank is no longer initialized. */
-  void jank_shutdown_dynamic_embedded();
+  void jank_shutdown_dynamic_embedded(jank_init_context_t const *init_ctx);
 
   /* Initializes jank with a dynamic runtime. Must be paired with a call to
    * `jank_shutdown_static_embedded` to tear down jank when you're done. */
-  void jank_init_static_embedded(jank_bool const init_default_ctx);
+  void jank_init_static_embedded(jank_init_context_t const *init_ctx);
   /* Tears down jank. After calling this, jank is no longer initialized. */
-  void jank_shutdown_static_embedded();
+  void jank_shutdown_static_embedded(jank_init_context_t const *init_ctx);
 
   /* Initializes the core libraries baked into jank. This needs to be called after
    * jank initialization and before any of your own code. */
@@ -148,6 +196,16 @@ extern "C"
 
   /***** RUNTIME CONFIGURATION *****/
 
+  /* Configures whether or not jank eagerly compiles all functions. By default, jank is
+   * not eager, which means that function JIT compilation is deferred until the first time
+   * a function is called. This optimistically can drastically improve compile times, and
+   * startup times, at the cost of jitteriness later if/when the functions are called for
+   * the first time.
+   *
+   * This will override whatever you had in your jank init context. It can be changed at any
+   * time and will affect any future JIT compilations. Previous JIT compilations, eager or not,
+   * will not be affected. */
+  void jank_set_eagerness(bool const eager);
   /* Registers an *unowned* resource. The data will not be copied and must remain alive for
    * the lifetime of the jank runtime. */
   void jank_resource_register(char const *name, char const *data, jank_usize size);

@@ -24,9 +24,19 @@ extern "C"
 {
   void jank_init_base();
 
-  void jank_override_resource_dir(char const * const jank_resource_dir)
+  void jank_process_init_ctx(jank_init_context_t const * const init_ctx)
   {
-    guard_void([&]() { jank::util::resource_dir_override = jank_resource_dir; });
+    if(init_ctx->resource_dir_override)
+    {
+      jank::util::resource_dir_override = init_ctx->resource_dir_override;
+    }
+    if(init_ctx->include_dirs)
+    {
+      for(jank::usize i{}; i < init_ctx->include_dirs_size; ++i)
+      {
+        jank::util::cli::opts.include_dirs.emplace_back(init_ctx->include_dirs[i]);
+      }
+    }
   }
 
   void jank_set_eagerness(bool const eager)
@@ -37,14 +47,7 @@ extern "C"
     });
   }
 
-  void jank_add_include_path(char const * const path)
-  {
-    guard_void([&]() { jank::util::cli::opts.include_dirs.emplace_back(path); });
-  }
-
-  void jank_init_dynamic_embedded(jank_bool const init_default_ctx,
-                                  char const * const pch_data,
-                                  jank_usize pch_size)
+  void jank_init_dynamic_embedded(jank_init_context_t const * const init_ctx)
   {
     jank_init_base();
 
@@ -52,33 +55,36 @@ extern "C"
     llvm::InitializeNativeTargetAsmParser();
     llvm::InitializeNativeTargetAsmPrinter();
 
-    /* This try needs to come AFTER we initialize LLVM. If we have it before, we'll be
+    /* This guard needs to come AFTER we initialize LLVM. If we have it before, we'll be
      * unable to catch some exceptions thrown by JIT-compiled frames. */
-    guard_void([&]() {
-      if(pch_data)
+    guard_void([=]() {
+      if(init_ctx->pch_data)
       {
-        jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
+        jank::aot::register_resource("incremental.pch",
+                                     { init_ctx->pch_data, init_ctx->pch_data_size });
       }
-      if(init_default_ctx)
+      if(init_ctx->initalize_default_runtime_context)
       {
         jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
       }
     });
   }
 
-  void jank_shutdown_dynamic_embedded()
+  void jank_shutdown_dynamic_embedded(jank_init_context_t const * const init_ctx)
   {
-    guard_void([&]() {
+    guard_void([=]() {
       llvm::llvm_shutdown_obj const Y{};
       /* TODO: Tear down RT context. Stop all background threads. */
+      if(init_ctx->report_errors_before_shutdown && jank_error_occurred())
+      {
+        jank_error_report(jank_error_borrow());
+      }
     });
   }
 
   int jank_init_dynamic(int const argc,
                         char const ** const argv,
-                        jank_bool const init_default_ctx,
-                        char const * const pch_data,
-                        jank_usize const pch_size,
+                        jank_init_context_t const * const init_ctx,
                         int (*fn)(int const, char const ** const))
   {
     jank_init_base();
@@ -91,20 +97,28 @@ extern "C"
 
     /* This guard needs to come AFTER we initialize LLVM. If we have it before, we'll be
      * unable to catch some exceptions thrown by JIT-compiled frames. */
-    return guard(
-      [&]() -> int {
-        if(pch_data)
+    auto const ret{ guard(
+      [=]() -> int {
+        if(init_ctx->pch_data)
         {
-          jank::aot::register_resource("incremental.pch", { pch_data, pch_size });
+          jank::aot::register_resource("incremental.pch",
+                                       { init_ctx->pch_data, init_ctx->pch_data_size });
         }
-        if(init_default_ctx)
+        if(init_ctx->initalize_default_runtime_context)
         {
           jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
         }
 
         return fn(argc, argv);
       },
-      1);
+      1) };
+
+    if(init_ctx->report_errors_before_shutdown && jank_error_occurred())
+    {
+      jank_error_report(jank_error_borrow());
+    }
+
+    return ret;
   }
 
   bool jank_check_health()

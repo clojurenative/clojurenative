@@ -1239,6 +1239,19 @@ extern "C"
     guard_void([&]() { __rt_ctx->module_loader.add_load_fn(module, fn); });
   }
 
+  jank_init_context_t *jank_init_context_create()
+  {
+    auto const ret{ new jank_init_context_t{} };
+    ret->initalize_default_runtime_context = true;
+    ret->report_errors_before_shutdown = true;
+    return ret;
+  }
+
+  void jank_init_context_free(jank_init_context_t const *init_ctx)
+  {
+    delete init_ctx;
+  }
+
   void jank_init_base()
   {
     guard_void([&]() {
@@ -1277,34 +1290,45 @@ extern "C"
 
   int jank_init_static(int const argc,
                        char const ** const argv,
-                       jank_bool const init_default_ctx,
+                       jank_init_context_t const * const init_ctx,
                        int (*fn)(int const, char const ** const))
   {
-    return guard(
-      [&]() -> int {
+    auto const ret{ guard(
+      [=]() -> int {
         jank_init_base();
 
-        if(init_default_ctx)
+        if(init_ctx->initalize_default_runtime_context)
         {
           runtime::__rt_ctx = new(UseGC) runtime::context{};
         }
 
         return fn(argc, argv);
       },
-      1);
+      1) };
+
+    if(init_ctx->report_errors_before_shutdown && jank_error_occurred())
+    {
+      jank_error_report(jank_error_borrow());
+    }
+
+    return ret;
   }
 
-  void jank_init_static_embedded(jank_bool const init_default_ctx)
+  void jank_init_static_embedded(jank_init_context_t const * const init_ctx)
   {
-    guard_void([&]() {
-      if(init_default_ctx)
+    guard_void([=]() {
+      if(init_ctx->initalize_default_runtime_context)
       {
         jank::runtime::__rt_ctx = new(UseGC) jank::runtime::context{};
       }
     });
   }
 
-  void jank_shutdown_static_embedded()
+  void jank_shutdown_static_embedded(jank_init_context_t const * const init_ctx)
   {
+    if(init_ctx->report_errors_before_shutdown && jank_error_occurred())
+    {
+      jank_error_report(jank_error_borrow());
+    }
   }
 }

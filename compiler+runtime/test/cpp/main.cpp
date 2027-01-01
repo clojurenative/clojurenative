@@ -26,7 +26,8 @@ try
   /* Generating debug info drastically slows down JIT compilation. */
   jank::util::cli::opts.debug = false;
 
-  return jank_init_dynamic(argc, argv, true, nullptr, 0, [](int const argc, char const **argv) {
+  auto const init_ctx{ jank_init_context_create() };
+  return jank_init_dynamic(argc, argv, init_ctx, [](int const argc, char const **argv) {
     doctest::Context context;
     context.applyCommandLine(argc, argv);
     context.setOption("no-breaks", true);
