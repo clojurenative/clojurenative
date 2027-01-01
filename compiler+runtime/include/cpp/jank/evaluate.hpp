@@ -51,6 +51,7 @@ namespace jank::analyze
     using cpp_unbox_ref = jtl::ref<struct cpp_unbox>;
     using cpp_new_ref = jtl::ref<struct cpp_new>;
     using cpp_delete_ref = jtl::ref<struct cpp_delete>;
+    using cpp_function_ref = jtl::ref<struct cpp_function>;
   }
 }
 
@@ -102,6 +103,7 @@ namespace jank::evaluate
   runtime::object_ref eval(analyze::expr::cpp_unbox_ref);
   runtime::object_ref eval(analyze::expr::cpp_new_ref);
   runtime::object_ref eval(analyze::expr::cpp_delete_ref);
+  runtime::object_ref eval(analyze::expr::cpp_function_ref);
 
   bool safe_eval(jtl::immutable_string const &code, read::source_position const &p);
 }
